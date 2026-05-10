@@ -1,0 +1,5 @@
+name: canvas-viewer
+functions:
+  CanvasViewer:
+    path: ./viewer.ts:viewer
+    editor: ["canvas"]
