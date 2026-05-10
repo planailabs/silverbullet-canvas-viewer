@@ -1,4 +1,4 @@
-function x(e){let t=atob(e),o=t.length,n=new Uint8Array(o);for(let d=0;d<o;d++)n[d]=t.charCodeAt(d);return n}function g(e){typeof e=="string"&&(e=new TextEncoder().encode(e));let t="",o=e.byteLength;for(let n=0;n<o;n++)t+=String.fromCharCode(e[n]);return btoa(t)}var w=new Uint8Array(16),v=class{constructor(e="",t=1e3){this.prefix=e,this.maxCaptureSize=t,this.prefix=e,this.originalConsole={log:console.log.bind(console),info:console.info.bind(console),warn:console.warn.bind(console),error:console.error.bind(console),debug:console.debug.bind(console)},this.patchConsole()}originalConsole;logBuffer=[];patchConsole(){let e=t=>(...o)=>{let n=this.prefix?[this.prefix,...o]:o;this.originalConsole[t](...n),this.captureLog(t,o)};console.log=e("log"),console.info=e("info"),console.warn=e("warn"),console.error=e("error"),console.debug=e("debug")}captureLog(e,t){let o={level:e,timestamp:Date.now(),message:t.map(n=>{if(typeof n=="string")return n;try{return JSON.stringify(n)}catch{return String(n)}}).join(" ")};this.logBuffer.push(o),this.logBuffer.length>this.maxCaptureSize&&this.logBuffer.shift()}async postToServer(e,t){if(this.logBuffer.length>0){let n=[...this.logBuffer];this.logBuffer=[];try{if(!(await fetch(e,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(n.map(i=>({...i,source:t})))})).ok)throw new Error("Failed to post logs to server")}catch(d){console.warn("Could not post logs to server",d.message),this.logBuffer.unshift(...n)}}}},p;function b(e=""){return p=new v(e),p}var s=e=>{throw new Error("Not initialized yet")},c=typeof window>"u"&&typeof globalThis.WebSocketPair>"u",l=new Map,r=0;c&&(globalThis.syscall=async(e,...t)=>await new Promise((o,n)=>{r++,l.set(r,{resolve:o,reject:n}),s({type:"sys",id:r,name:e,args:t})}));function h(e,t,o){c&&(s=o,self.addEventListener("message",n=>{(async()=>{let d=n.data;switch(d.type){case"inv":{let i=e[d.name];if(!i)throw new Error(`Function not loaded: ${d.name}`);try{let a=await Promise.resolve(i(...d.args||[]));s({type:"invr",id:d.id,result:a})}catch(a){console.error("An exception was thrown as a result of invoking function",d.name,"error:",a.message),s({type:"invr",id:d.id,error:a.message})}}break;case"sysr":{let i=d.id,a=l.get(i);if(!a)throw Error("Invalid request id");l.delete(i),d.error?a.reject(new Error(d.error)):a.resolve(d.result)}break}})().catch(console.error)}),s({type:"manifest",manifest:t}),b(`[${t.name} plug]`))}async function y(e,t){if(typeof e!="string"){let o=new Uint8Array(await e.arrayBuffer()),n=o.length>0?g(o):void 0;t={method:e.method,headers:Object.fromEntries(e.headers.entries()),base64Body:n},e=e.url}return syscall("sandboxFetch.fetch",e,t)}globalThis.nativeFetch=globalThis.fetch;function S(){globalThis.fetch=async(e,t)=>{let o=t?.body?g(new Uint8Array(await new Response(t.body).arrayBuffer())):void 0,n=await y(e,t&&{method:t.method,headers:t.headers,base64Body:o});return new Response(n.base64Body?x(n.base64Body):null,{status:n.status,headers:n.headers})}}c&&S();function u(){return{html:`
+function v(e){let t=atob(e),o=t.length,n=new Uint8Array(o);for(let i=0;i<o;i++)n[i]=t.charCodeAt(i);return n}function g(e){typeof e=="string"&&(e=new TextEncoder().encode(e));let t="",o=e.byteLength;for(let n=0;n<o;n++)t+=String.fromCharCode(e[n]);return btoa(t)}var S=new Uint8Array(16),x=class{constructor(e="",t=1e3){this.prefix=e,this.maxCaptureSize=t,this.prefix=e,this.originalConsole={log:console.log.bind(console),info:console.info.bind(console),warn:console.warn.bind(console),error:console.error.bind(console),debug:console.debug.bind(console)},this.patchConsole()}originalConsole;logBuffer=[];patchConsole(){let e=t=>(...o)=>{let n=this.prefix?[this.prefix,...o]:o;this.originalConsole[t](...n),this.captureLog(t,o)};console.log=e("log"),console.info=e("info"),console.warn=e("warn"),console.error=e("error"),console.debug=e("debug")}captureLog(e,t){let o={level:e,timestamp:Date.now(),message:t.map(n=>{if(typeof n=="string")return n;try{return JSON.stringify(n)}catch{return String(n)}}).join(" ")};this.logBuffer.push(o),this.logBuffer.length>this.maxCaptureSize&&this.logBuffer.shift()}async postToServer(e,t){if(this.logBuffer.length>0){let n=[...this.logBuffer];this.logBuffer=[];try{if(!(await fetch(e,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(n.map(a=>({...a,source:t})))})).ok)throw new Error("Failed to post logs to server")}catch(i){console.warn("Could not post logs to server",i.message),this.logBuffer.unshift(...n)}}}},p;function b(e=""){return p=new x(e),p}var r=e=>{throw new Error("Not initialized yet")},c=typeof window>"u"&&typeof globalThis.WebSocketPair>"u",l=new Map,s=0;c&&(globalThis.syscall=async(e,...t)=>await new Promise((o,n)=>{s++,l.set(s,{resolve:o,reject:n}),r({type:"sys",id:s,name:e,args:t})}));function u(e,t,o){c&&(r=o,self.addEventListener("message",n=>{(async()=>{let i=n.data;switch(i.type){case"inv":{let a=e[i.name];if(!a)throw new Error(`Function not loaded: ${i.name}`);try{let d=await Promise.resolve(a(...i.args||[]));r({type:"invr",id:i.id,result:d})}catch(d){console.error("An exception was thrown as a result of invoking function",i.name,"error:",d.message),r({type:"invr",id:i.id,error:d.message})}}break;case"sysr":{let a=i.id,d=l.get(a);if(!d)throw Error("Invalid request id");l.delete(a),i.error?d.reject(new Error(i.error)):d.resolve(i.result)}break}})().catch(console.error)}),r({type:"manifest",manifest:t}),b(`[${t.name} plug]`))}async function y(e,t){if(typeof e!="string"){let o=new Uint8Array(await e.arrayBuffer()),n=o.length>0?g(o):void 0;t={method:e.method,headers:Object.fromEntries(e.headers.entries()),base64Body:n},e=e.url}return syscall("sandboxFetch.fetch",e,t)}globalThis.nativeFetch=globalThis.fetch;function w(){globalThis.fetch=async(e,t)=>{let o=t?.body?g(new Uint8Array(await new Response(t.body).arrayBuffer())):void 0,n=await y(e,t&&{method:t.method,headers:t.headers,base64Body:o});return new Response(n.base64Body?v(n.base64Body):null,{status:n.status,headers:n.headers})}}c&&w();function h(){return{html:`
 <html>
 <head>
 <style>
@@ -236,6 +236,52 @@ html, body {
 }
 .tb-sep { width: 1px; background: var(--toolbar-border); margin: 4px 2px; }
 
+/* Drag-to-add buttons */
+.tb-drag {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border: 1px dashed var(--toolbar-border); border-radius: 6px;
+  cursor: grab; color: var(--toolbar-text); font-size: 12px; font-weight: 500;
+  background: transparent; transition: background 0.15s, border-color 0.15s;
+  user-select: none; white-space: nowrap;
+}
+.tb-drag:hover { background: rgba(128,128,128,0.1); border-color: var(--accent); }
+.tb-drag:active { cursor: grabbing; }
+.tb-drag svg { width: 14px; height: 14px; flex-shrink: 0; }
+#drag-ghost {
+  position: fixed; pointer-events: none; z-index: 400;
+  background: var(--node-bg); border: 2px dashed var(--accent); border-radius: 6px;
+  opacity: 0.7; display: none; padding: 12px 16px; font-size: 13px;
+  color: var(--text-color); box-shadow: 0 4px 16px var(--drag-shadow);
+}
+
+/* Picker overlay */
+#picker-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.3); z-index: 500; display: none;
+  align-items: flex-start; justify-content: center; padding-top: 20vh;
+}
+#picker-overlay.is-visible { display: flex; }
+#picker-box {
+  background: var(--menu-bg); border: 1px solid var(--menu-border);
+  border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  width: 400px; max-height: 360px; display: flex; flex-direction: column;
+  overflow: hidden;
+}
+#picker-input {
+  border: none; border-bottom: 1px solid var(--menu-border); padding: 12px 16px;
+  font-size: 14px; background: transparent; color: var(--text-color);
+  outline: none; width: 100%; box-sizing: border-box;
+}
+#picker-list {
+  flex: 1; overflow-y: auto; padding: 4px 0;
+}
+.picker-item {
+  padding: 8px 16px; cursor: pointer; font-size: 13px; color: var(--menu-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.picker-item:hover, .picker-item.is-active { background: var(--menu-hover); }
+.picker-item .picker-path { color: var(--node-meta-color); font-size: 11px; margin-left: 8px; }
+
 /* Minimap */
 #minimap {
   position: fixed; bottom: 56px; right: 12px; width: 180px; height: 120px;
@@ -272,6 +318,7 @@ const S = {
   snapGrid: 20,
   snapThreshold: 8,
   clipboard: null,           // { nodes, edges } for copy/paste
+  dragCreate: null,          // { type, label } - dragging from toolbar to create
 };
 
 let idCounter = 0;
@@ -1293,7 +1340,9 @@ function initInteraction() {
       }
       // Empty space
       showContextMenu(e.clientX, e.clientY, [
-        { label: "Add text card", action: () => { const n = addNode("text", w.x, w.y, { text: "" }); startEditText(n.id); }},
+        { label: "Add text card", action: () => { const n = addNode("text", w.x, w.y, { text: "" }); snapIntoGroups([n.id]); startEditText(n.id); }},
+        { label: "Add document...", action: () => { showPicker("page", (file) => { if (file) { const n = addNode("file", w.x, w.y, { file }); snapIntoGroups([n.id]); } }); }},
+        { label: "Add link...", action: () => { showPicker("url", (url) => { if (url) { const n = addNode("link", w.x, w.y, { url }); snapIntoGroups([n.id]); } }); }},
         { label: "Add group", action: () => addNode("group", w.x, w.y, { label: "Group" }) },
         "---",
         { label: "Auto-layout", action: autoLayout },
@@ -1380,6 +1429,63 @@ function initInteraction() {
     document.getElementById("btn-snap").classList.toggle("is-active", S.snapEnabled);
   });
 
+  // --- Drag-to-create from toolbar ---
+  document.querySelectorAll(".tb-drag").forEach(btn => {
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      const type = btn.dataset.createType;
+      const ghost = document.getElementById("drag-ghost");
+      ghost.textContent = btn.dataset.createLabel || type;
+      ghost.style.display = "block";
+      ghost.style.left = e.clientX + "px";
+      ghost.style.top = e.clientY + "px";
+      S.dragCreate = { type };
+
+      function onMove(ev) {
+        ghost.style.left = (ev.clientX - 40) + "px";
+        ghost.style.top = (ev.clientY - 20) + "px";
+      }
+      function onUp(ev) {
+        ghost.style.display = "none";
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+        if (!S.dragCreate) return;
+        const vpr = vp.getBoundingClientRect();
+        const wx = ev.clientX - vpr.left;
+        const wy = ev.clientY - vpr.top;
+        // Only create if dropped on the canvas area
+        if (wx >= 0 && wy >= 0 && wx <= vpr.width && wy <= vpr.height) {
+          const w = viewportToWorld(wx, wy);
+          const t = S.dragCreate.type;
+          if (t === "text") {
+            const n = addNode("text", w.x - 125, w.y - 75, { text: "" });
+            snapIntoGroups([n.id]);
+            startEditText(n.id);
+          } else if (t === "group") {
+            addNode("group", w.x - 200, w.y - 150, { label: "Group" });
+          } else if (t === "file") {
+            showPicker("page", (file) => {
+              if (file) {
+                const n = addNode("file", w.x - 125, w.y - 75, { file });
+                snapIntoGroups([n.id]);
+              }
+            });
+          } else if (t === "link") {
+            showPicker("url", (url) => {
+              if (url) {
+                const n = addNode("link", w.x - 125, w.y - 75, { url });
+                snapIntoGroups([n.id]);
+              }
+            });
+          }
+        }
+        S.dragCreate = null;
+      }
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    });
+  });
+
   // Close context menu on click elsewhere
   window.addEventListener("click", (e) => {
     if (!e.target.closest("#context-menu")) hideContextMenu();
@@ -1418,6 +1524,94 @@ function autoSide(fromId, toId) {
   const dx = tcx - fcx, dy = tcy - fcy;
   if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "left" : "right";
   return dy > 0 ? "top" : "bottom";
+}
+
+// ===================== PICKER (page/url) =====================
+function showPicker(mode, callback) {
+  // mode: "page" or "url"
+  const overlay = document.getElementById("picker-overlay");
+  const input = document.getElementById("picker-input");
+  const list = document.getElementById("picker-list");
+  overlay.classList.add("is-visible");
+  input.value = "";
+  input.placeholder = mode === "page" ? "Search pages..." : "Enter URL (https://...)";
+  list.innerHTML = "";
+  input.focus();
+  let items = [];
+  let activeIdx = 0;
+
+  function close() {
+    overlay.classList.remove("is-visible");
+    input.removeEventListener("input", onInput);
+    input.removeEventListener("keydown", onKey);
+    overlay.removeEventListener("click", onOverlayClick);
+  }
+  function select(value) { close(); callback(value); }
+
+  function renderList(filter) {
+    list.innerHTML = "";
+    const filtered = filter
+      ? items.filter(i => i.toLowerCase().includes(filter.toLowerCase()))
+      : items;
+    activeIdx = 0;
+    filtered.slice(0, 50).forEach((item, idx) => {
+      const el = document.createElement("div");
+      el.className = "picker-item" + (idx === 0 ? " is-active" : "");
+      el.textContent = item;
+      el.addEventListener("click", () => select(mode === "page" ? item + ".md" : item));
+      list.appendChild(el);
+    });
+  }
+
+  function onInput() {
+    const v = input.value;
+    if (mode === "url") {
+      // For URL, no list - just type
+      list.innerHTML = "";
+      return;
+    }
+    renderList(v);
+  }
+
+  function onKey(e) {
+    const children = list.querySelectorAll(".picker-item");
+    if (e.key === "Escape") { close(); e.preventDefault(); return; }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (mode === "url") {
+        if (input.value.trim()) select(input.value.trim());
+      } else {
+        const active = list.querySelector(".picker-item.is-active");
+        if (active) select(active.textContent + ".md");
+        else if (input.value.trim()) select(input.value.trim() + ".md");
+      }
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      children.forEach(c => c.classList.remove("is-active"));
+      if (e.key === "ArrowDown") activeIdx = Math.min(activeIdx + 1, children.length - 1);
+      else activeIdx = Math.max(activeIdx - 1, 0);
+      children[activeIdx]?.classList.add("is-active");
+      children[activeIdx]?.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function onOverlayClick(e) {
+    if (e.target === overlay) close();
+  }
+
+  input.addEventListener("input", onInput);
+  input.addEventListener("keydown", onKey);
+  overlay.addEventListener("click", onOverlayClick);
+
+  if (mode === "page") {
+    // Load pages list
+    globalThis.silverbullet.syscall("space.listPages").then(pages => {
+      items = pages.map(p => p.name).sort();
+      renderList("");
+    }).catch(() => { items = []; });
+  }
 }
 
 // ===================== COLOR CYCLING =====================
@@ -1641,9 +1835,33 @@ minimapCanvas.height = 120;
     <button class="tb-btn is-active" id="btn-snap" title="Toggle snap to grid">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><circle cx="9" cy="15" r="1.5"/><circle cx="15" cy="9" r="1.5"/><circle cx="15" cy="15" r="1.5"/></svg>
     </button>
+    <div class="tb-sep"></div>
+    <div class="tb-drag" data-create-type="text" data-create-label="Text card" title="Drag to add a text card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="12" y2="17"/></svg>
+      Text
+    </div>
+    <div class="tb-drag" data-create-type="file" data-create-label="Document" title="Drag to add a document reference">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Doc
+    </div>
+    <div class="tb-drag" data-create-type="link" data-create-label="Web link" title="Drag to add a web link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      Link
+    </div>
+    <div class="tb-drag" data-create-type="group" data-create-label="Group" title="Drag to add a group">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 2"/></svg>
+      Group
+    </div>
+  </div>
+  <div id="drag-ghost"></div>
+  <div id="picker-overlay">
+    <div id="picker-box">
+      <input id="picker-input" type="text" autocomplete="off" />
+      <div id="picker-list"></div>
+    </div>
   </div>
   <div id="minimap"><canvas id="minimap-canvas"></canvas></div>
 </body>
 </html>
-`}}var f={CanvasViewer:u},m={name:"canvas-viewer",functions:{CanvasViewer:{path:"./viewer.ts:viewer",editor:["canvas"]}},assets:{}},M={manifest:m,functionMapping:f};h(f,m,self.postMessage);export{M as plug};
+`}}var f={CanvasViewer:h},m={name:"canvas-viewer",functions:{CanvasViewer:{path:"./viewer.ts:viewer",editor:["canvas"]}},assets:{}},M={manifest:m,functionMapping:f};u(f,m,self.postMessage);export{M as plug};
 //# sourceMappingURL=canvas-viewer.plug.js.map
