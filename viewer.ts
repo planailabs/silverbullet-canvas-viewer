@@ -1505,51 +1505,41 @@ function autoLayout() {
   const nonGroups = S.canvas.nodes.filter(n => n.type !== "group");
 
   if (groups.length > 0) {
-    // Layout groups in a row, then place child nodes inside each group
-    let gx = 0;
+    // Re-stack children inside each group, keeping group position and size
+    const innerPad = 20;
+    const labelPad = 20;
     for (const g of groups) {
-      // Find nodes whose center falls inside this group's current bounds
       const children = nonGroups.filter(n => {
         const cx = n.x + n.width / 2, cy = n.y + n.height / 2;
         return cx >= g.x && cx <= g.x + g.width && cy >= g.y && cy <= g.y + g.height;
       });
-
-      // Stack children vertically inside the group
-      const innerPad = 20;
-      let cy = innerPad + 20; // extra top padding for label
-      let maxChildW = 0;
+      if (children.length === 0) continue;
+      children.sort((a, b) => a.y - b.y);
+      let cy = g.y + innerPad + labelPad;
       for (const c of children) {
-        maxChildW = Math.max(maxChildW, c.width);
-      }
-
-      const colWidth = Math.max(maxChildW + innerPad * 2, 200);
-      g.x = gx;
-      g.y = 0;
-      g.width = colWidth;
-
-      for (const c of children) {
-        c.x = gx + innerPad;
+        c.x = g.x + innerPad;
+        c.width = g.width - innerPad * 2;
         c.y = cy;
-        c.width = colWidth - innerPad * 2;
         cy += c.height + gap;
       }
-
-      g.height = Math.max(cy + innerPad, 200);
-      gx += g.width + gap;
     }
 
-    // Place orphan nodes (not inside any group) after all groups
+    // Stack orphans vertically below all groups
     const orphans = nonGroups.filter(n => {
       return !groups.some(g => {
         const cx = n.x + n.width / 2, cy = n.y + n.height / 2;
         return cx >= g.x && cx <= g.x + g.width && cy >= g.y && cy <= g.y + g.height;
       });
     });
-    let oy = 0;
-    for (const n of orphans) {
-      n.x = gx;
-      n.y = oy;
-      oy += n.height + gap;
+    if (orphans.length > 0) {
+      let maxX = 0;
+      for (const g of groups) maxX = Math.max(maxX, g.x + g.width);
+      let oy = 0;
+      for (const n of orphans) {
+        n.x = maxX + gap;
+        n.y = oy;
+        oy += n.height + gap;
+      }
     }
   } else {
     // No groups: simple grid layout
