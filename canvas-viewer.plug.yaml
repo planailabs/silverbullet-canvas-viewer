@@ -3,3 +3,6 @@ functions:
   CanvasViewer:
     path: ./viewer.ts:viewer
     editor: ["canvas"]
+  BaseViewer:
+    path: ./base_viewer.ts:baseViewer
+    editor: ["base"]
