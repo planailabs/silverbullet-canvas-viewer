@@ -1057,6 +1057,8 @@ function initInteraction() {
       showContextMenu(e.clientX, e.clientY, [
         { label: "Add text card", action: () => { const n = addNode("text", w.x, w.y, { text: "" }); startEditText(n.id); }},
         { label: "Add group", action: () => addNode("group", w.x, w.y, { label: "Group" }) },
+        "---",
+        { label: "Auto-layout", action: autoLayout },
       ]);
     }
   });
@@ -1111,6 +1113,7 @@ function initInteraction() {
   document.getElementById("btn-zoom-out").addEventListener("click", () => zoomTo(S.zoom/1.25, vp.clientWidth/2, vp.clientHeight/2));
   document.getElementById("btn-fit").addEventListener("click", fitToContent);
   document.getElementById("btn-100").addEventListener("click", () => zoomTo(1, vp.clientWidth/2, vp.clientHeight/2));
+  document.getElementById("btn-layout").addEventListener("click", autoLayout);
 
   // Close context menu on click elsewhere
   window.addEventListener("click", (e) => {
@@ -1168,6 +1171,96 @@ function cycleColor(nodeId) {
   markDirty();
 }
 
+// ===================== AUTO-LAYOUT =====================
+function autoLayout() {
+  if (!S.canvas || S.canvas.nodes.length === 0) return;
+  const gap = 20;
+  const groups = S.canvas.nodes.filter(n => n.type === "group");
+  const nonGroups = S.canvas.nodes.filter(n => n.type !== "group");
+
+  if (groups.length > 0) {
+    // Layout groups in a row, then place child nodes inside each group
+    let gx = 0;
+    for (const g of groups) {
+      // Find nodes whose center falls inside this group's current bounds
+      const children = nonGroups.filter(n => {
+        const cx = n.x + n.width / 2, cy = n.y + n.height / 2;
+        return cx >= g.x && cx <= g.x + g.width && cy >= g.y && cy <= g.y + g.height;
+      });
+
+      // Stack children vertically inside the group
+      const innerPad = 20;
+      let cy = innerPad + 20; // extra top padding for label
+      let maxChildW = 0;
+      for (const c of children) {
+        maxChildW = Math.max(maxChildW, c.width);
+      }
+
+      const colWidth = Math.max(maxChildW + innerPad * 2, 200);
+      g.x = gx;
+      g.y = 0;
+      g.width = colWidth;
+
+      for (const c of children) {
+        c.x = gx + innerPad;
+        c.y = cy;
+        c.width = colWidth - innerPad * 2;
+        cy += c.height + gap;
+      }
+
+      g.height = Math.max(cy + innerPad, 200);
+      gx += g.width + gap;
+    }
+
+    // Place orphan nodes (not inside any group) after all groups
+    const orphans = nonGroups.filter(n => {
+      return !groups.some(g => {
+        const cx = n.x + n.width / 2, cy = n.y + n.height / 2;
+        return cx >= g.x && cx <= g.x + g.width && cy >= g.y && cy <= g.y + g.height;
+      });
+    });
+    let oy = 0;
+    for (const n of orphans) {
+      n.x = gx;
+      n.y = oy;
+      oy += n.height + gap;
+    }
+  } else {
+    // No groups: simple grid layout
+    const cols = Math.ceil(Math.sqrt(nonGroups.length));
+    let col = 0, row = 0;
+    let rowHeight = 0;
+    let x = 0, y = 0;
+    const maxWidths = [];
+
+    // First pass: compute column widths
+    for (let i = 0; i < nonGroups.length; i++) {
+      const c = i % cols;
+      maxWidths[c] = Math.max(maxWidths[c] || 0, nonGroups[i].width);
+    }
+
+    for (let i = 0; i < nonGroups.length; i++) {
+      const n = nonGroups[i];
+      col = i % cols;
+      if (col === 0 && i > 0) { y += rowHeight + gap; rowHeight = 0; }
+      x = 0;
+      for (let c = 0; c < col; c++) x += maxWidths[c] + gap;
+      n.x = x;
+      n.y = y;
+      rowHeight = Math.max(rowHeight, n.height);
+    }
+  }
+
+  // Update DOM
+  for (const n of S.canvas.nodes) {
+    updateNodePosition(n);
+    updateEdgesForNode(n.id);
+  }
+  recomputeBounds();
+  markDirty();
+  fitToContent();
+}
+
 // ===================== FILE OPEN =====================
 function openCanvas(data) {
   try {
@@ -1212,6 +1305,10 @@ minimapCanvas.height = 120;
     </button>
     <button class="tb-btn" id="btn-100" title="Reset to 100%">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    </button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btn-layout" title="Auto-layout">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
     </button>
   </div>
   <div id="minimap"><canvas id="minimap-canvas"></canvas></div>
