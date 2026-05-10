@@ -162,6 +162,46 @@ html, body {
   letter-spacing: 0.03em;
 }
 
+/* Editable cells */
+.base-table td.is-editable { cursor: text; }
+.base-table td.is-editable:hover { background: var(--accent-bg); }
+.cell-edit {
+  border: none; outline: none; background: var(--accent-bg); color: var(--text);
+  font: inherit; width: 100%; padding: 4px 6px; border-radius: 3px;
+  box-sizing: border-box; box-shadow: 0 0 0 2px var(--accent);
+}
+.cell-edit:focus { background: var(--bg); }
+.cell-checkbox { cursor: pointer; font-size: 16px; user-select: none; }
+.cell-checkbox:hover { opacity: 0.7; }
+
+/* Row actions */
+.row-actions { opacity: 0; transition: opacity 0.1s; white-space: nowrap; }
+tr:hover .row-actions { opacity: 1; }
+.row-action-btn {
+  background: none; border: none; cursor: pointer; color: var(--text2);
+  font-size: 12px; padding: 2px 4px; border-radius: 3px;
+}
+.row-action-btn:hover { background: var(--hover); color: var(--accent); }
+.row-action-btn.danger:hover { color: #e63946; }
+
+/* Add row */
+.add-row-bar {
+  padding: 8px 16px; border-top: 1px solid var(--border);
+  display: flex; gap: 8px; align-items: center; flex-shrink: 0;
+}
+.add-row-input {
+  flex: 1; border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font-size: 13px; background: var(--bg);
+  color: var(--text); outline: none; box-sizing: border-box;
+}
+.add-row-input:focus { border-color: var(--accent); }
+.add-row-btn {
+  padding: 6px 14px; border: none; border-radius: 4px;
+  background: var(--accent); color: white; font-size: 13px;
+  cursor: pointer; font-weight: 500; white-space: nowrap;
+}
+.add-row-btn:hover { opacity: 0.9; }
+
 /* Empty / loading */
 .msg { padding: 60px 40px; text-align: center; color: var(--text2); font-size: 14px; }
 .msg-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
@@ -255,6 +295,77 @@ async function loadData() {
   } catch (e) {
     document.getElementById("view-content").innerHTML = '<div class="msg">Error: ' + esc(e.message) + '</div>';
   }
+}
+
+// ===================== EDITING =====================
+async function updateProperty(pageName, prop, newVal) {
+  try {
+    const text = await globalThis.silverbullet.syscall("space.readPage", pageName);
+    let newText;
+    if (text.startsWith("---")) {
+      const end = text.indexOf("---", 3);
+      if (end === -1) return;
+      const fmText = text.substring(3, end);
+      const fm = jsyaml.load(fmText) || {};
+      fm[prop] = newVal;
+      newText = "---\\n" + jsyaml.dump(fm, { lineWidth: -1 }).trimEnd() + "\\n---" + text.substring(end + 3);
+    } else {
+      const fm = {};
+      fm[prop] = newVal;
+      newText = "---\\n" + jsyaml.dump(fm, { lineWidth: -1 }).trimEnd() + "\\n---\\n" + text;
+    }
+    await globalThis.silverbullet.syscall("space.writePage", pageName, newText);
+    // Update local cache
+    const page = allPages.find(p => p.name === pageName);
+    if (page) page.props[prop] = newVal;
+  } catch (e) {
+    console.error("Failed to update property:", e);
+  }
+}
+
+async function createPage(folder, name, props) {
+  const pageName = folder ? folder + "/" + name : name;
+  let fm = { ...props };
+  const text = "---\\n" + jsyaml.dump(fm, { lineWidth: -1 }).trimEnd() + "\\n---\\n";
+  try {
+    await globalThis.silverbullet.syscall("space.writePage", pageName, text);
+    // Add to local cache
+    const pageProps = { ...fm, "file.name": pageName, "file.ext": "md" };
+    allPages.push({ name: pageName, props: pageProps });
+    renderCurrentView();
+  } catch (e) {
+    console.error("Failed to create page:", e);
+  }
+}
+
+async function deletePage(pageName) {
+  try {
+    await globalThis.silverbullet.syscall("space.deletePage", pageName);
+    allPages = allPages.filter(p => p.name !== pageName);
+    renderCurrentView();
+  } catch (e) {
+    console.error("Failed to delete page:", e);
+  }
+}
+
+function getFolder() {
+  // Infer folder from filters
+  if (!baseDef?.filters) return "";
+  function findFolder(f) {
+    if (Array.isArray(f)) {
+      for (const item of f) { const r = findFolder(item); if (r) return r; }
+    }
+    if (typeof f === "object" && f !== null) {
+      if (f.and) return findFolder(f.and);
+      if (f.or) return findFolder(f.or);
+    }
+    if (typeof f === "string") {
+      const m = f.match(/file\\.inFolder\\("(.+)"\\)/);
+      if (m) return m[1];
+    }
+    return null;
+  }
+  return findFolder(baseDef.filters) || "";
 }
 
 // ===================== GETTERS =====================
@@ -360,7 +471,7 @@ function buildTable(pages, cols, view) {
     const arrow = sortCol === col ? (sortDir === 1 ? " \\u25b2" : " \\u25bc") : "";
     html += '<th data-col="' + esc(col) + '">' + esc(dn(col)) + '<span class="sort-arrow">' + arrow + '</span></th>';
   }
-  html += '</tr></thead><tbody>';
+  html += '<th style="width:1px"></th></tr></thead><tbody>';
   for (const p of pages) html += buildRow(p, cols);
   html += '</tbody>';
   html += buildSummaryFooter(pages, cols, view);
@@ -369,16 +480,19 @@ function buildTable(pages, cols, view) {
 }
 
 function buildRow(p, cols) {
-  let html = '<tr>';
+  let html = '<tr data-page="' + esc(p.name) + '">';
   for (const col of cols) {
     const val = gv(p, col);
     const type = detectType(val);
     if (col === "file.name") {
       html += '<td><span class="cell-name" data-page="' + esc(p.name) + '">' + esc(String(val)) + '</span></td>';
+    } else if (typeof val === "boolean") {
+      html += '<td data-type="checkbox" data-col="' + esc(col) + '"><span class="cell-checkbox" data-page="' + esc(p.name) + '" data-col="' + esc(col) + '" data-val="' + val + '">' + (val ? "\\u2705" : "\\u274c") + '</span></td>';
     } else {
-      html += '<td data-type="' + type + '">' + renderPropValue(val, type) + '</td>';
+      html += '<td class="is-editable" data-type="' + type + '" data-page="' + esc(p.name) + '" data-col="' + esc(col) + '" data-val="' + esc(String(val ?? "")) + '">' + renderPropValue(val, type) + '</td>';
     }
   }
+  html += '<td style="width:1px;padding:2px"><span class="row-actions"><button class="row-action-btn danger" data-delete="' + esc(p.name) + '" title="Delete page">\\u2716</button></span></td>';
   html += '</tr>';
   return html;
 }
@@ -534,18 +648,91 @@ function renderCurrentView() {
 }
 
 function bindClicks() {
-  document.querySelectorAll(".cell-name, .card, .list-item").forEach(el => {
+  // Navigate on page name click
+  document.querySelectorAll(".cell-name").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (el.dataset.page) globalThis.silverbullet.syscall("editor.navigate", { page: el.dataset.page });
+    });
+  });
+  // Navigate on card/list click
+  document.querySelectorAll(".card, .list-item").forEach(el => {
     el.addEventListener("click", () => {
-      const page = el.dataset.page || el.closest("[data-page]")?.dataset.page;
+      const page = el.dataset.page;
       if (page) globalThis.silverbullet.syscall("editor.navigate", { page });
     });
   });
+  // Sort on header click
   document.querySelectorAll(".base-table th[data-col]").forEach(th => {
     th.addEventListener("click", () => {
       const col = th.dataset.col;
       if (sortCol === col) sortDir *= -1;
       else { sortCol = col; sortDir = 1; }
       renderCurrentView();
+    });
+  });
+  // Inline edit on cell click
+  document.querySelectorAll("td.is-editable").forEach(td => {
+    td.addEventListener("click", (e) => {
+      if (td.querySelector(".cell-edit")) return; // already editing
+      const page = td.dataset.page;
+      const col = td.dataset.col;
+      const val = td.dataset.val;
+      const type = td.dataset.type;
+      const input = document.createElement("input");
+      input.className = "cell-edit";
+      input.type = type === "number" ? "number" : "text";
+      input.value = val;
+      td.innerHTML = "";
+      td.appendChild(input);
+      input.focus();
+      input.select();
+      function finish() {
+        let newVal = input.value;
+        if (type === "number" && newVal !== "") newVal = parseFloat(newVal);
+        else if (newVal === "") newVal = null;
+        if (String(newVal) !== String(val)) {
+          updateProperty(page, col, newVal).then(() => renderCurrentView());
+        } else {
+          renderCurrentView();
+        }
+      }
+      input.addEventListener("blur", finish);
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); input.blur(); }
+        if (e.key === "Escape") { e.preventDefault(); renderCurrentView(); }
+        if (e.key === "Tab") {
+          e.preventDefault();
+          input.blur();
+          // Focus next editable cell
+          setTimeout(() => {
+            const cells = [...document.querySelectorAll("td.is-editable")];
+            const idx = cells.findIndex(c => c.dataset.page === page && c.dataset.col === col);
+            if (idx >= 0 && idx < cells.length - 1) cells[idx + 1].click();
+          }, 50);
+        }
+        e.stopPropagation();
+      });
+    });
+  });
+  // Checkbox toggle
+  document.querySelectorAll(".cell-checkbox").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const page = el.dataset.page;
+      const col = el.dataset.col;
+      const cur = el.dataset.val === "true";
+      updateProperty(page, col, !cur).then(() => renderCurrentView());
+    });
+  });
+  // Delete button
+  document.querySelectorAll("[data-delete]").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const page = el.dataset.delete;
+      if (confirm("Delete " + page + "?")) {
+        deletePage(page);
+      }
     });
   });
 }
@@ -602,6 +789,38 @@ document.getElementById("search-input").addEventListener("input", (e) => {
   searchText = e.target.value;
   renderCurrentView();
 });
+
+// Add row
+document.getElementById("btn-add-row").addEventListener("click", () => {
+  const input = document.getElementById("new-page-name");
+  const name = input.value.trim();
+  if (!name) return;
+  const folder = getFolder();
+  // Build default props from the current view's groupBy if any
+  const view = baseDef?.views?.[currentView];
+  const defaultProps = {};
+  if (view?.groupBy?.property && view?.filters) {
+    // Try to infer default group value from view filters
+    const findEq = (f) => {
+      if (typeof f === "string") {
+        const m = f.match(/^(\\S+)\\s*==\\s*(.+)$/);
+        if (m) return [m[1], pv(m[2].replace(/^["']|["']$/g, ""))];
+      }
+      if (typeof f === "object" && f !== null) {
+        if (f.and) for (const i of f.and) { const r = findEq(i); if (r) return r; }
+        if (f.or) for (const i of f.or) { const r = findEq(i); if (r) return r; }
+      }
+      return null;
+    };
+    const eq = findEq(view.filters);
+    if (eq) defaultProps[eq[0]] = eq[1];
+  }
+  createPage(folder, name, defaultProps);
+  input.value = "";
+});
+document.getElementById("new-page-name").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); document.getElementById("btn-add-row").click(); }
+});
 </script>
 </head>
 <body>
@@ -619,6 +838,10 @@ document.getElementById("search-input").addEventListener("input", (e) => {
     </div>
     <div id="view-content">
       <div class="msg">Loading...</div>
+    </div>
+    <div class="add-row-bar">
+      <input id="new-page-name" class="add-row-input" type="text" placeholder="New page name..." />
+      <button id="btn-add-row" class="add-row-btn">+ Add</button>
     </div>
   </div>
 </body>
