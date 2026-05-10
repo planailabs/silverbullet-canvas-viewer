@@ -1175,7 +1175,11 @@ function initInteraction() {
         S.nodeEls.get(sp.id)?.classList.remove("is-dragging");
       }
       clearSnapLines();
-      if (moved) { recomputeBounds(); markDirty(); }
+      if (moved) {
+        snapIntoGroups(S.dragging.nodeIds);
+        recomputeBounds();
+        markDirty();
+      }
       S.dragging = null;
       return;
     }
@@ -1432,6 +1436,65 @@ function cycleColor(nodeId) {
   if (next === 0) delete node.color;
   else node.color = String(next);
   markDirty();
+}
+
+// ===================== SNAP INTO GROUP (kanban list) =====================
+function snapIntoGroups(movedIds) {
+  if (!S.canvas) return;
+  const groups = S.canvas.nodes.filter(n => n.type === "group");
+  if (groups.length === 0) return;
+
+  const innerPad = 20;
+  const gap = 20;
+  const labelPad = 20; // extra top for group label
+
+  // For each moved node, find the best overlapping group
+  for (const id of movedIds) {
+    const node = nodeById(id);
+    if (!node || node.type === "group") continue;
+    const cx = node.x + node.width / 2;
+    const cy = node.y + node.height / 2;
+    // Find group whose bounds contain the node center
+    const target = groups.find(g =>
+      cx >= g.x && cx <= g.x + g.width && cy >= g.y && cy <= g.y + g.height
+    );
+    if (!target) continue;
+    // Snap node width to fit group
+    node.width = target.width - innerPad * 2;
+    node.x = target.x + innerPad;
+  }
+
+  // Re-stack all children inside each group
+  for (const g of groups) {
+    const children = S.canvas.nodes.filter(n =>
+      n.type !== "group" && n.id !== g.id &&
+      n.x + n.width / 2 >= g.x && n.x + n.width / 2 <= g.x + g.width &&
+      n.y + n.height / 2 >= g.y && n.y + n.height / 2 <= g.y + g.height
+    );
+    if (children.length === 0) continue;
+
+    // Sort by Y position to preserve order
+    children.sort((a, b) => a.y - b.y);
+
+    let cy = labelPad + innerPad;
+    for (const c of children) {
+      c.x = g.x + innerPad;
+      c.width = g.width - innerPad * 2;
+      c.y = g.y + cy;
+      cy += c.height + gap;
+    }
+
+    // Grow group if needed
+    const neededHeight = cy + innerPad;
+    if (neededHeight > g.height) g.height = neededHeight;
+  }
+
+  // Update DOM
+  for (const n of S.canvas.nodes) {
+    updateNodePosition(n);
+    updateEdgesForNode(n.id);
+  }
+  recomputeBounds();
 }
 
 // ===================== AUTO-LAYOUT =====================
