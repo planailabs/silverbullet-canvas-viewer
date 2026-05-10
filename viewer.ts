@@ -29,6 +29,8 @@ export function viewer(): { html: string } {
   --menu-hover: #f0f0f0;
   --menu-text: #333;
   --drag-shadow: rgba(0,0,0,0.15);
+  --grid-dot: rgba(0,0,0,0.08);
+  --snap-color: #e63946;
 }
 html[data-theme="dark"] {
   --canvas-bg: #1e1e1e;
@@ -55,6 +57,8 @@ html[data-theme="dark"] {
   --menu-hover: #3a3a3a;
   --menu-text: #ddd;
   --drag-shadow: rgba(0,0,0,0.4);
+  --grid-dot: rgba(255,255,255,0.06);
+  --snap-color: #ff6b6b;
 }
 html, body {
   margin: 0; padding: 0; width: 100%; height: 100%;
@@ -64,9 +68,28 @@ html, body {
 }
 #canvas-viewport {
   width: 100%; height: 100%; overflow: hidden; position: relative; cursor: grab;
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 #canvas-viewport.is-panning { cursor: grabbing; }
 #canvas-world { position: absolute; transform-origin: 0 0; }
+
+/* Snap lines */
+#snap-lines { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; z-index: 60; }
+#snap-lines line { stroke: var(--snap-color); stroke-width: 1; stroke-dasharray: 4 3; opacity: 0.8; }
+#snap-lines circle { fill: var(--snap-color); opacity: 0.8; }
+
+/* Empty placeholder */
+#canvas-placeholder {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  text-align: center; color: var(--node-meta-color); font-size: 14px;
+  pointer-events: none; display: none;
+}
+#canvas-placeholder .placeholder-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+#canvas-placeholder kbd {
+  background: var(--node-bg); border: 1px solid var(--node-border); border-radius: 3px;
+  padding: 2px 6px; font-size: 12px; font-family: inherit;
+}
 
 /* Edges */
 #edges-layer { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
@@ -243,6 +266,14 @@ const S = {
   dirty: false,
   nodeEls: new Map(),        // id -> DOM element
   edgeEls: new Map(),        // id -> { inter, disp, arrow, label }
+  // Undo/redo
+  undoStack: [],
+  redoStack: [],
+  // Snapping
+  snapEnabled: true,
+  snapGrid: 20,
+  snapThreshold: 8,
+  clipboard: null,           // { nodes, edges } for copy/paste
 };
 
 let idCounter = 0;
@@ -296,6 +327,163 @@ function doSave() {
 }
 // SilverBullet asks us to save
 globalThis.silverbullet.addEventListener("request-save", () => doSave());
+
+// ===================== UNDO / REDO =====================
+function saveSnapshot() {
+  S.undoStack.push(JSON.stringify(S.canvas));
+  if (S.undoStack.length > 50) S.undoStack.shift();
+  S.redoStack.length = 0;
+}
+function undo() {
+  if (S.undoStack.length === 0) return;
+  S.redoStack.push(JSON.stringify(S.canvas));
+  const prev = JSON.parse(S.undoStack.pop());
+  S.canvas = prev;
+  renderCanvas(prev);
+  markDirty();
+}
+function redo() {
+  if (S.redoStack.length === 0) return;
+  S.undoStack.push(JSON.stringify(S.canvas));
+  const next = JSON.parse(S.redoStack.pop());
+  S.canvas = next;
+  renderCanvas(next);
+  markDirty();
+}
+
+// ===================== SNAPPING =====================
+function snapValue(val, others, threshold) {
+  // Snap to grid
+  const gridSnap = Math.round(val / S.snapGrid) * S.snapGrid;
+  if (Math.abs(val - gridSnap) < threshold) return { val: gridSnap, snapped: true, target: gridSnap };
+  // Snap to other objects
+  for (const o of others) {
+    if (Math.abs(val - o) < threshold) return { val: o, snapped: true, target: o };
+  }
+  return { val, snapped: false, target: null };
+}
+function getSnapTargets(draggedIds) {
+  const xs = [], ys = [];
+  for (const n of S.canvas.nodes) {
+    if (draggedIds.has(n.id)) continue;
+    xs.push(n.x, n.x + n.width, n.x + n.width / 2);
+    ys.push(n.y, n.y + n.height, n.y + n.height / 2);
+  }
+  return { xs, ys };
+}
+function snapNode(node, targets) {
+  if (!S.snapEnabled) return { lines: [] };
+  const th = S.snapThreshold;
+  const lines = [];
+  // Try snapping left, center, right
+  const edges = [
+    { val: node.x, type: "left" },
+    { val: node.x + node.width / 2, type: "cx" },
+    { val: node.x + node.width, type: "right" },
+  ];
+  for (const e of edges) {
+    const r = snapValue(e.val, targets.xs, th);
+    if (r.snapped) {
+      const delta = r.val - e.val;
+      node.x += delta;
+      lines.push({ axis: "x", pos: r.val });
+      break;
+    }
+  }
+  // Try snapping top, center, bottom
+  const vedges = [
+    { val: node.y, type: "top" },
+    { val: node.y + node.height / 2, type: "cy" },
+    { val: node.y + node.height, type: "bottom" },
+  ];
+  for (const e of vedges) {
+    const r = snapValue(e.val, targets.ys, th);
+    if (r.snapped) {
+      const delta = r.val - e.val;
+      node.y += delta;
+      lines.push({ axis: "y", pos: r.val });
+      break;
+    }
+  }
+  return { lines };
+}
+function drawSnapLines(lines) {
+  const svg = document.getElementById("snap-lines");
+  svg.innerHTML = "";
+  const ns = "http://www.w3.org/2000/svg";
+  const b = S.bounds;
+  const ext = 5000;
+  for (const l of lines) {
+    const line = document.createElementNS(ns, "line");
+    if (l.axis === "x") {
+      line.setAttribute("x1", l.pos); line.setAttribute("y1", b.minY - ext);
+      line.setAttribute("x2", l.pos); line.setAttribute("y2", b.maxY + ext);
+    } else {
+      line.setAttribute("x1", b.minX - ext); line.setAttribute("y1", l.pos);
+      line.setAttribute("x2", b.maxX + ext); line.setAttribute("y2", l.pos);
+    }
+    svg.appendChild(line);
+  }
+}
+function clearSnapLines() { document.getElementById("snap-lines").innerHTML = ""; }
+
+// ===================== COPY / PASTE =====================
+function copySelected() {
+  if (S.selected.size === 0) return;
+  const nodeIds = new Set(S.selected);
+  const nodes = S.canvas.nodes.filter(n => nodeIds.has(n.id)).map(n => ({ ...n }));
+  const edges = S.canvas.edges.filter(e => nodeIds.has(e.fromNode) && nodeIds.has(e.toNode)).map(e => ({ ...e }));
+  S.clipboard = { nodes, edges };
+}
+function pasteClipboard() {
+  if (!S.clipboard || S.clipboard.nodes.length === 0) return;
+  saveSnapshot();
+  const idMap = {};
+  const offset = 40;
+  clearSelection();
+  for (const n of S.clipboard.nodes) {
+    const newId = genId();
+    idMap[n.id] = newId;
+    const clone = { ...n, id: newId, x: n.x + offset, y: n.y + offset };
+    S.canvas.nodes.push(clone);
+    const el = createNodeEl(clone);
+    document.getElementById("canvas-world").appendChild(el);
+    S.nodeEls.set(newId, el);
+    selectNode(newId, true);
+  }
+  for (const e of S.clipboard.edges) {
+    const ne = { ...e, id: genId(), fromNode: idMap[e.fromNode], toNode: idMap[e.toNode] };
+    S.canvas.edges.push(ne);
+    renderEdge(ne);
+  }
+  // Update clipboard offsets for next paste
+  S.clipboard.nodes = S.clipboard.nodes.map(n => ({ ...n, x: n.x + offset, y: n.y + offset }));
+  recomputeBounds();
+  markDirty();
+}
+function duplicateSelected() {
+  copySelected();
+  pasteClipboard();
+}
+
+// ===================== ZOOM TO SELECTION =====================
+function zoomToSelection() {
+  if (S.selected.size === 0) return;
+  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+  for (const id of S.selected) {
+    const n = nodeById(id);
+    if (!n) continue;
+    minX=Math.min(minX,n.x); minY=Math.min(minY,n.y);
+    maxX=Math.max(maxX,n.x+n.width); maxY=Math.max(maxY,n.y+n.height);
+  }
+  const vp = document.getElementById("canvas-viewport");
+  const pad = 60;
+  const cw = maxX-minX+pad*2, ch = maxY-minY+pad*2;
+  S.zoom = Math.min(vp.clientWidth/cw, vp.clientHeight/ch, 2);
+  S.panX = (vp.clientWidth-cw*S.zoom)/2-(minX-pad)*S.zoom;
+  S.panY = (vp.clientHeight-ch*S.zoom)/2-(minY-pad)*S.zoom;
+  applyTransform();
+}
 
 // ===================== HELPERS =====================
 function escapeHtml(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
@@ -581,9 +769,15 @@ function renderCanvas(data) {
   if (!data.edges) data.edges = [];
   const world = document.getElementById("canvas-world");
   const svg = document.getElementById("edges-layer");
+  const snaps = document.getElementById("snap-lines");
   world.innerHTML = "";
   svg.innerHTML = "";
+  snaps.innerHTML = "";
   world.appendChild(svg);
+  world.appendChild(snaps);
+  // Placeholder
+  const ph = document.getElementById("canvas-placeholder");
+  if (ph) ph.style.display = data.nodes.length === 0 ? "block" : "none";
   S.nodeEls.clear();
   S.edgeEls.clear();
   S.selected.clear();
@@ -640,6 +834,7 @@ async function loadFileContent(filePath, bodyEl) {
 
 // ===================== EDITING: ADD / DELETE =====================
 function addNode(type, x, y, extra) {
+  saveSnapshot();
   const node = {
     id: genId(), type, x: Math.round(x), y: Math.round(y),
     width: type==="group"?400:250, height: type==="group"?300:150,
@@ -657,6 +852,7 @@ function addNode(type, x, y, extra) {
 }
 function deleteSelected() {
   if (!S.canvas) return;
+  saveSnapshot();
   // Delete selected edges
   for (const eid of S.selectedEdges) {
     removeEdgeEls(eid);
@@ -820,6 +1016,7 @@ function initInteraction() {
       const nodeEl = rh.closest(".canvas-node");
       const nodeId = nodeEl.dataset.nodeId;
       const node = nodeById(nodeId);
+      saveSnapshot();
       S.resizing = {
         nodeId, handle: rh.dataset.handle,
         startRect: { x: node.x, y: node.y, w: node.width, h: node.height },
@@ -845,7 +1042,7 @@ function initInteraction() {
         const n = nodeById(id);
         if (n) positions.push({ id, x: n.x, y: n.y });
       }
-      S.dragging = { nodeIds: [...S.selected], startPositions: positions, mx: e.clientX, my: e.clientY };
+      S.dragging = { nodeIds: [...S.selected], startPositions: positions, mx: e.clientX, my: e.clientY, snapshotSaved: false };
       e.stopPropagation();
       return;
     }
@@ -874,17 +1071,27 @@ function initInteraction() {
   window.addEventListener("mousemove", (e) => {
     // Dragging nodes
     if (S.dragging) {
+      if (!S.dragging.snapshotSaved) { saveSnapshot(); S.dragging.snapshotSaved = true; }
       const dx = (e.clientX - S.dragging.mx) / S.zoom;
       const dy = (e.clientY - S.dragging.my) / S.zoom;
+      const dragSet = new Set(S.dragging.nodeIds);
+      const targets = S.snapEnabled ? getSnapTargets(dragSet) : null;
+      let allLines = [];
       for (const sp of S.dragging.startPositions) {
         const node = nodeById(sp.id);
         if (!node) continue;
         node.x = Math.round(sp.x + dx);
         node.y = Math.round(sp.y + dy);
+        if (targets && S.dragging.startPositions.length === 1) {
+          const { lines } = snapNode(node, targets);
+          allLines.push(...lines);
+        }
         updateNodePosition(node);
         updateEdgesForNode(node.id);
         S.nodeEls.get(node.id)?.classList.add("is-dragging");
       }
+      if (allLines.length > 0) drawSnapLines(allLines);
+      else clearSnapLines();
       return;
     }
 
@@ -967,6 +1174,7 @@ function initInteraction() {
         if (n && (n.x !== sp.x || n.y !== sp.y)) moved = true;
         S.nodeEls.get(sp.id)?.classList.remove("is-dragging");
       }
+      clearSnapLines();
       if (moved) { recomputeBounds(); markDirty(); }
       S.dragging = null;
       return;
@@ -1018,6 +1226,24 @@ function initInteraction() {
         return;
       }
     }
+    // Double click on edge -> edit label
+    const edgeInteraction = e.target.closest(".edge-interaction");
+    if (edgeInteraction) {
+      const edgeId = edgeInteraction.dataset.edgeId;
+      const edge = edgeById(edgeId);
+      if (edge) {
+        const newLabel = prompt("Edge label:", edge.label || "");
+        if (newLabel !== null) {
+          saveSnapshot();
+          edge.label = newLabel || undefined;
+          // Rebuild edge visuals
+          removeEdgeEls(edge.id);
+          renderEdge(edge);
+          markDirty();
+        }
+      }
+      return;
+    }
     // Double click empty space -> add text node
     const r = vp.getBoundingClientRect();
     const w = viewportToWorld(e.clientX - r.left, e.clientY - r.top);
@@ -1040,6 +1266,8 @@ function initInteraction() {
       if (node.type === "text") items.push({ label: "Edit text", action: () => startEditText(nodeId) });
       if (node.type === "group") items.push({ label: "Edit label", action: () => startEditLabel(nodeId) });
       items.push({ label: "Change color...", action: () => cycleColor(nodeId) });
+      items.push({ label: "Duplicate", action: duplicateSelected });
+      if (S.selected.size > 0) items.push({ label: "Zoom to selection", action: zoomToSelection });
       items.push("---");
       items.push({ label: "Delete", danger: true, action: deleteSelected });
       showContextMenu(e.clientX, e.clientY, items);
@@ -1047,8 +1275,16 @@ function initInteraction() {
       // Check edge
       const edgePath = e.target.closest(".edge-interaction");
       if (edgePath) {
-        selectEdge(edgePath.dataset.edgeId, false);
+        const eid = edgePath.dataset.edgeId;
+        selectEdge(eid, false);
         showContextMenu(e.clientX, e.clientY, [
+          { label: "Edit label...", action: () => {
+            const edge = edgeById(eid);
+            if (!edge) return;
+            const newLabel = prompt("Edge label:", edge.label || "");
+            if (newLabel !== null) { saveSnapshot(); edge.label = newLabel || undefined; removeEdgeEls(edge.id); renderEdge(edge); markDirty(); }
+          }},
+          "---",
           { label: "Delete edge", danger: true, action: deleteSelected },
         ]);
         return;
@@ -1066,20 +1302,41 @@ function initInteraction() {
   // --- Keyboard ---
   window.addEventListener("keydown", (e) => {
     if (S.editing) return;
+    const mod = e.ctrlKey || e.metaKey;
+    // Delete
     if (e.key === "Delete" || e.key === "Backspace") {
-      if (S.selected.size > 0 || S.selectedEdges.size > 0) {
-        deleteSelected();
-        e.preventDefault();
-      }
+      if (S.selected.size > 0 || S.selectedEdges.size > 0) { deleteSelected(); e.preventDefault(); }
     }
-    if (e.key === "Escape") {
-      clearSelection();
-      hideContextMenu();
-    }
-    if (e.key === "a" && (e.ctrlKey || e.metaKey)) {
+    // Escape
+    if (e.key === "Escape") { clearSelection(); hideContextMenu(); }
+    // Select all
+    if (e.key === "a" && mod) { e.preventDefault(); for (const n of S.canvas.nodes) selectNode(n.id, true); }
+    // Undo / Redo
+    if (e.key === "z" && mod && !e.shiftKey) { e.preventDefault(); undo(); }
+    if ((e.key === "z" && mod && e.shiftKey) || (e.key === "y" && mod)) { e.preventDefault(); redo(); }
+    // Copy / Paste / Duplicate
+    if (e.key === "c" && mod) { e.preventDefault(); copySelected(); }
+    if (e.key === "v" && mod) { e.preventDefault(); pasteClipboard(); }
+    if (e.key === "d" && mod) { e.preventDefault(); duplicateSelected(); }
+    // Arrow nudge
+    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key) && S.selected.size > 0) {
       e.preventDefault();
-      for (const n of S.canvas.nodes) selectNode(n.id, true);
+      const step = e.shiftKey ? 20 : S.snapEnabled ? S.snapGrid : 1;
+      saveSnapshot();
+      for (const id of S.selected) {
+        const n = nodeById(id);
+        if (!n) continue;
+        if (e.key === "ArrowUp") n.y -= step;
+        if (e.key === "ArrowDown") n.y += step;
+        if (e.key === "ArrowLeft") n.x -= step;
+        if (e.key === "ArrowRight") n.x += step;
+        updateNodePosition(n);
+        updateEdgesForNode(n.id);
+      }
+      recomputeBounds(); markDirty();
     }
+    // Zoom to selection
+    if (e.key === "f" && mod) { e.preventDefault(); if (S.selected.size > 0) zoomToSelection(); else fitToContent(); }
   });
 
   // --- Touch support (pan/zoom only for now) ---
@@ -1114,6 +1371,12 @@ function initInteraction() {
   document.getElementById("btn-fit").addEventListener("click", fitToContent);
   document.getElementById("btn-100").addEventListener("click", () => zoomTo(1, vp.clientWidth/2, vp.clientHeight/2));
   document.getElementById("btn-layout").addEventListener("click", autoLayout);
+  document.getElementById("btn-undo").addEventListener("click", undo);
+  document.getElementById("btn-redo").addEventListener("click", redo);
+  document.getElementById("btn-snap").addEventListener("click", () => {
+    S.snapEnabled = !S.snapEnabled;
+    document.getElementById("btn-snap").classList.toggle("is-active", S.snapEnabled);
+  });
 
   // Close context menu on click elsewhere
   window.addEventListener("click", (e) => {
@@ -1287,6 +1550,12 @@ minimapCanvas.height = 120;
   <div id="canvas-viewport">
     <div id="canvas-world">
       <svg id="edges-layer" xmlns="http://www.w3.org/2000/svg"></svg>
+      <svg id="snap-lines" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div id="canvas-placeholder">
+      <div class="placeholder-title">Empty canvas</div>
+      <div>Double-click or right-click to add cards</div>
+      <div style="margin-top:8px"><kbd>Ctrl+Z</kbd> undo &nbsp; <kbd>Ctrl+C/V</kbd> copy/paste &nbsp; <kbd>Del</kbd> delete</div>
     </div>
   </div>
   <div id="selection-rect"></div>
@@ -1309,6 +1578,17 @@ minimapCanvas.height = 120;
     <div class="tb-sep"></div>
     <button class="tb-btn" id="btn-layout" title="Auto-layout">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    </button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btn-undo" title="Undo (Ctrl+Z)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+    </button>
+    <button class="tb-btn" id="btn-redo" title="Redo (Ctrl+Shift+Z)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+    </button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn is-active" id="btn-snap" title="Toggle snap to grid">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><circle cx="9" cy="15" r="1.5"/><circle cx="15" cy="9" r="1.5"/><circle cx="15" cy="15" r="1.5"/></svg>
     </button>
   </div>
   <div id="minimap"><canvas id="minimap-canvas"></canvas></div>
