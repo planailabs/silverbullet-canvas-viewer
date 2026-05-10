@@ -202,6 +202,89 @@ tr:hover .row-actions { opacity: 1; }
 }
 .add-row-btn:hover { opacity: 0.9; }
 
+/* Column resizer */
+.col-resizer {
+  position: absolute; right: -2px; top: 0; bottom: 0; width: 5px;
+  cursor: col-resize; z-index: 3;
+}
+.col-resizer:hover, .col-resizer.is-dragging { background: var(--accent); opacity: 0.4; }
+.base-table th { position: relative; }
+
+/* Filter builder panel */
+#filter-panel {
+  border-bottom: 1px solid var(--border); padding: 10px 16px;
+  background: var(--bg2); display: none; font-size: 13px;
+}
+#filter-panel.is-visible { display: block; }
+.filter-row {
+  display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap;
+}
+.filter-select, .filter-input {
+  border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px;
+  font-size: 12px; background: var(--bg); color: var(--text); outline: none;
+}
+.filter-select:focus, .filter-input:focus { border-color: var(--accent); }
+.filter-conjunction { font-size: 11px; font-weight: 600; color: var(--text2); padding: 0 4px; }
+.filter-remove { cursor: pointer; color: var(--text2); font-size: 14px; padding: 2px 4px; border: none; background: none; }
+.filter-remove:hover { color: #e63946; }
+.filter-add-btn {
+  font-size: 12px; color: var(--accent); background: none; border: 1px dashed var(--accent);
+  border-radius: 4px; padding: 3px 10px; cursor: pointer;
+}
+.filter-add-btn:hover { background: var(--accent-bg); }
+
+/* Sort panel */
+#sort-panel {
+  border-bottom: 1px solid var(--border); padding: 10px 16px;
+  background: var(--bg2); display: none; font-size: 13px;
+}
+#sort-panel.is-visible { display: block; }
+.sort-row {
+  display: flex; gap: 6px; align-items: center; margin-bottom: 6px;
+}
+.sort-grip { cursor: grab; color: var(--text2); font-size: 14px; }
+
+/* Properties panel */
+#props-panel {
+  border-bottom: 1px solid var(--border); padding: 10px 16px;
+  background: var(--bg2); display: none; font-size: 13px;
+}
+#props-panel.is-visible { display: block; }
+.prop-toggle {
+  display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; font-size: 12px;
+}
+.prop-toggle input { cursor: pointer; }
+
+/* View CRUD panel */
+#view-panel {
+  position: fixed; background: var(--menu-bg); border: 1px solid var(--menu-border);
+  border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 300;
+  padding: 8px; min-width: 200px; display: none; font-size: 13px;
+}
+#view-panel.is-visible { display: block; }
+.view-panel-item {
+  padding: 6px 12px; cursor: pointer; border-radius: 4px; color: var(--menu-text);
+}
+.view-panel-item:hover { background: var(--menu-hover); }
+.view-panel-input {
+  width: 100%; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px;
+  font-size: 12px; background: var(--bg); color: var(--text); outline: none;
+  box-sizing: border-box; margin: 4px 0;
+}
+
+/* Date picker */
+input[type="date"], input[type="datetime-local"] {
+  border: 1px solid var(--border); border-radius: 3px; padding: 3px 6px;
+  font-size: 12px; background: var(--bg); color: var(--text);
+}
+
+/* Card cover */
+.card-cover {
+  height: 80px; background-size: cover; background-position: center;
+  border-radius: 5px 5px 0 0; margin: -10px -12px 8px;
+  background-color: var(--bg2);
+}
+
 /* Empty / loading */
 .msg { padding: 60px 40px; text-align: center; color: var(--text2); font-size: 14px; }
 .msg-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
@@ -216,6 +299,13 @@ let sortCol = null;
 let sortDir = 1;
 let searchText = "";
 let searchVisible = false;
+let uiFilters = [];      // [{prop, op, value}]
+let uiSorts = [];         // [{prop, dir}]
+let hiddenCols = new Set();
+let colWidths = {};        // col -> px
+let filterPanelVisible = false;
+let sortPanelVisible = false;
+let propsPanelVisible = false;
 
 // ===================== FRONTMATTER =====================
 function parseFrontmatter(text) {
@@ -291,6 +381,7 @@ async function loadData() {
       }
     }
     allPages = results;
+    applyFormulas(allPages);
     renderCurrentView();
   } catch (e) {
     document.getElementById("view-content").innerHTML = '<div class="msg">Error: ' + esc(e.message) + '</div>';
@@ -372,7 +463,24 @@ function getFolder() {
 function getFilteredPages(view) {
   let pages = allPages.filter(p => matchFilter(baseDef.filters, p));
   if (view.filters) pages = pages.filter(p => matchFilter(view.filters, p));
-  if (view.limit) pages = pages.slice(0, view.limit);
+  // UI filters
+  for (const f of uiFilters) {
+    if (!f.prop || !f.op) continue;
+    pages = pages.filter(p => {
+      const v = p.props[f.prop];
+      const fv = pv(f.value || "");
+      switch (f.op) {
+        case "==": return String(v) === String(fv) || v === fv;
+        case "!=": return String(v) !== String(fv) && v !== fv;
+        case ">": return v > fv;
+        case "<": return v < fv;
+        case "contains": return String(v || "").toLowerCase().includes(String(fv).toLowerCase());
+        case "empty": return v === null || v === undefined || v === "";
+        case "not empty": return v !== null && v !== undefined && v !== "";
+        default: return true;
+      }
+    });
+  }
   // Full text search
   if (searchText) {
     const q = searchText.toLowerCase();
@@ -381,6 +489,23 @@ function getFilteredPages(view) {
         Object.values(p.props).some(v => String(v).toLowerCase().includes(q));
     });
   }
+  // UI sorts (applied before view sorts)
+  if (uiSorts.length > 0) {
+    pages.sort((a, b) => {
+      for (const s of uiSorts) {
+        const av = gv(a, s.prop), bv = gv(b, s.prop);
+        const d = s.dir === "DESC" ? -1 : 1;
+        if (av < bv) return -d; if (av > bv) return d;
+      }
+      return 0;
+    });
+  } else if (sortCol) {
+    pages.sort((a, b) => {
+      const av = gv(a, sortCol), bv = gv(b, sortCol);
+      if (av < bv) return -sortDir; if (av > bv) return sortDir; return 0;
+    });
+  }
+  if (view.limit) pages = pages.slice(0, view.limit);
   return pages;
 }
 function gv(page, prop) {
@@ -465,16 +590,21 @@ function renderGroupedTable(pages, cols, view) {
   return html;
 }
 
+function getVisibleCols(cols) {
+  return cols.filter(c => !hiddenCols.has(c));
+}
 function buildTable(pages, cols, view) {
+  const visCols = getVisibleCols(cols);
   let html = '<table class="base-table"><thead><tr>';
-  for (const col of cols) {
+  for (const col of visCols) {
     const arrow = sortCol === col ? (sortDir === 1 ? " \\u25b2" : " \\u25bc") : "";
-    html += '<th data-col="' + esc(col) + '">' + esc(dn(col)) + '<span class="sort-arrow">' + arrow + '</span></th>';
+    const w = colWidths[col] ? 'style="width:' + colWidths[col] + 'px;min-width:' + colWidths[col] + 'px"' : '';
+    html += '<th data-col="' + esc(col) + '" ' + w + '>' + esc(dn(col)) + '<span class="sort-arrow">' + arrow + '</span><div class="col-resizer" data-col="' + esc(col) + '"></div></th>';
   }
   html += '<th style="width:1px"></th></tr></thead><tbody>';
-  for (const p of pages) html += buildRow(p, cols);
+  for (const p of pages) html += buildRow(p, visCols);
   html += '</tbody>';
-  html += buildSummaryFooter(pages, cols, view);
+  html += buildSummaryFooter(pages, visCols, view);
   html += '</table>';
   return html;
 }
@@ -564,6 +694,9 @@ function renderCards(view) {
 function buildCard(page, props) {
   const title = page.name.split("/").pop();
   let html = '<div class="card" data-page="' + esc(page.name) + '">';
+  // Cover image
+  const cover = page.props.cover || page.props.image || page.props.banner;
+  if (cover) html += '<div class="card-cover" style="background-image:url(' + esc(String(cover)) + ')"></div>';
   html += '<div class="card-title">' + esc(title) + '</div>';
   if (props.length > 0) {
     html += '<div class="card-props">';
@@ -630,6 +763,230 @@ function buildListItem(page, props) {
   return html;
 }
 
+// ===================== FORMULA PROPERTIES =====================
+function evalFormula(formula, page) {
+  try {
+    const fn = new Function(...Object.keys(page.props), "return " + formula);
+    return fn(...Object.values(page.props));
+  } catch { return ""; }
+}
+function applyFormulas(pages) {
+  if (!baseDef.formulas) return;
+  for (const p of pages) {
+    for (const [key, expr] of Object.entries(baseDef.formulas)) {
+      p.props[key] = evalFormula(String(expr), p);
+    }
+  }
+}
+
+// ===================== FILTER BUILDER =====================
+function renderFilterPanel() {
+  const panel = document.getElementById("filter-panel");
+  const allProps = getAllProps();
+  let html = '';
+  uiFilters.forEach((f, i) => {
+    if (i > 0) html += '<span class="filter-conjunction">AND</span>';
+    html += '<div class="filter-row">';
+    html += '<select class="filter-select" data-fi="' + i + '" data-field="prop"><option value="">Property...</option>';
+    for (const p of allProps) html += '<option value="' + esc(p) + '"' + (f.prop === p ? ' selected' : '') + '>' + esc(dn(p)) + '</option>';
+    html += '</select>';
+    html += '<select class="filter-select" data-fi="' + i + '" data-field="op">';
+    for (const op of ["==","!=",">","<","contains","empty","not empty"]) html += '<option value="' + op + '"' + (f.op === op ? ' selected' : '') + '>' + op + '</option>';
+    html += '</select>';
+    if (f.op !== "empty" && f.op !== "not empty") {
+      html += '<input class="filter-input" data-fi="' + i + '" data-field="value" value="' + esc(f.value || "") + '" placeholder="Value..." />';
+    }
+    html += '<button class="filter-remove" data-fi="' + i + '">\\u2716</button>';
+    html += '</div>';
+  });
+  html += '<button class="filter-add-btn" id="filter-add">+ Add filter</button>';
+  panel.innerHTML = html;
+  // Bind
+  panel.querySelectorAll(".filter-select, .filter-input").forEach(el => {
+    el.addEventListener("change", (e) => {
+      const i = parseInt(el.dataset.fi);
+      uiFilters[i][el.dataset.field] = el.value;
+      renderCurrentView();
+      renderFilterPanel();
+    });
+    if (el.tagName === "INPUT") el.addEventListener("input", (e) => {
+      const i = parseInt(el.dataset.fi);
+      uiFilters[i].value = el.value;
+      renderCurrentView();
+    });
+  });
+  panel.querySelectorAll(".filter-remove").forEach(el => {
+    el.addEventListener("click", () => {
+      uiFilters.splice(parseInt(el.dataset.fi), 1);
+      renderCurrentView();
+      renderFilterPanel();
+    });
+  });
+  document.getElementById("filter-add")?.addEventListener("click", () => {
+    uiFilters.push({ prop: "", op: "==", value: "" });
+    renderFilterPanel();
+  });
+}
+
+// ===================== SORT BUILDER =====================
+function renderSortPanel() {
+  const panel = document.getElementById("sort-panel");
+  const allProps = getAllProps();
+  let html = '';
+  uiSorts.forEach((s, i) => {
+    html += '<div class="sort-row">';
+    html += '<span class="sort-grip">\\u2630</span>';
+    html += '<select class="filter-select" data-si="' + i + '" data-field="prop"><option value="">Property...</option>';
+    for (const p of allProps) html += '<option value="' + esc(p) + '"' + (s.prop === p ? ' selected' : '') + '>' + esc(dn(p)) + '</option>';
+    html += '</select>';
+    html += '<select class="filter-select" data-si="' + i + '" data-field="dir">';
+    html += '<option value="ASC"' + (s.dir !== "DESC" ? ' selected' : '') + '>ASC</option>';
+    html += '<option value="DESC"' + (s.dir === "DESC" ? ' selected' : '') + '>DESC</option>';
+    html += '</select>';
+    html += '<button class="filter-remove" data-si="' + i + '">\\u2716</button>';
+    html += '</div>';
+  });
+  html += '<button class="filter-add-btn" id="sort-add">+ Add sort</button>';
+  panel.innerHTML = html;
+  panel.querySelectorAll(".filter-select").forEach(el => {
+    el.addEventListener("change", () => {
+      const i = parseInt(el.dataset.si);
+      uiSorts[i][el.dataset.field] = el.value;
+      renderCurrentView();
+    });
+  });
+  panel.querySelectorAll(".filter-remove").forEach(el => {
+    el.addEventListener("click", () => {
+      uiSorts.splice(parseInt(el.dataset.si), 1);
+      renderCurrentView();
+      renderSortPanel();
+    });
+  });
+  document.getElementById("sort-add")?.addEventListener("click", () => {
+    uiSorts.push({ prop: "", dir: "ASC" });
+    renderSortPanel();
+  });
+}
+
+// ===================== PROPERTIES VISIBILITY =====================
+function renderPropsPanel() {
+  const panel = document.getElementById("props-panel");
+  const allProps = getAllProps();
+  let html = '';
+  for (const p of allProps) {
+    const checked = !hiddenCols.has(p) ? "checked" : "";
+    html += '<label class="prop-toggle"><input type="checkbox" data-col="' + esc(p) + '" ' + checked + ' /> ' + esc(dn(p)) + '</label>';
+  }
+  panel.innerHTML = html;
+  panel.querySelectorAll("input[type=checkbox]").forEach(el => {
+    el.addEventListener("change", () => {
+      if (el.checked) hiddenCols.delete(el.dataset.col);
+      else hiddenCols.add(el.dataset.col);
+      renderCurrentView();
+    });
+  });
+}
+
+function getAllProps() {
+  const props = new Set();
+  if (baseDef.properties) for (const k of Object.keys(baseDef.properties)) props.add(k);
+  for (const p of allPages) for (const k of Object.keys(p.props)) if (k !== "file.ext") props.add(k);
+  if (baseDef.formulas) for (const k of Object.keys(baseDef.formulas)) props.add(k);
+  return [...props];
+}
+
+// ===================== VIEW CRUD =====================
+function showViewMenu(anchorEl) {
+  const panel = document.getElementById("view-panel");
+  const rect = anchorEl.getBoundingClientRect();
+  panel.style.left = rect.left + "px";
+  panel.style.top = (rect.bottom + 4) + "px";
+  let html = '';
+  // View types
+  for (const t of ["table", "cards", "list"]) {
+    html += '<div class="view-panel-item" data-add-view="' + t + '">+ New ' + t + ' view</div>';
+  }
+  if (baseDef.views?.length > 1) {
+    html += '<div style="height:1px;background:var(--border);margin:4px 0"></div>';
+    html += '<div class="view-panel-item" data-rename-view="1">Rename current view</div>';
+    html += '<div class="view-panel-item" style="color:#e63946" data-delete-view="1">Delete current view</div>';
+  }
+  panel.innerHTML = html;
+  panel.classList.add("is-visible");
+  panel.querySelectorAll("[data-add-view]").forEach(el => {
+    el.addEventListener("click", () => {
+      const type = el.dataset.addView;
+      const name = prompt("View name:", "New " + type + " view");
+      if (!name) { panel.classList.remove("is-visible"); return; }
+      const view = { type, name, order: getAllProps().filter(p => p !== "file.ext") };
+      if (!baseDef.views) baseDef.views = [];
+      baseDef.views.push(view);
+      currentView = baseDef.views.length - 1;
+      renderTabs();
+      renderCurrentView();
+      saveBaseDef();
+      panel.classList.remove("is-visible");
+    });
+  });
+  panel.querySelector("[data-rename-view]")?.addEventListener("click", () => {
+    const view = baseDef.views[currentView];
+    const name = prompt("View name:", view.name || "");
+    if (name) { view.name = name; renderTabs(); saveBaseDef(); }
+    panel.classList.remove("is-visible");
+  });
+  panel.querySelector("[data-delete-view]")?.addEventListener("click", () => {
+    if (!confirm("Delete this view?")) { panel.classList.remove("is-visible"); return; }
+    baseDef.views.splice(currentView, 1);
+    currentView = Math.min(currentView, baseDef.views.length - 1);
+    renderTabs();
+    renderCurrentView();
+    saveBaseDef();
+    panel.classList.remove("is-visible");
+  });
+  // Close on outside click
+  setTimeout(() => {
+    const close = (e) => {
+      if (!panel.contains(e.target)) { panel.classList.remove("is-visible"); window.removeEventListener("click", close); }
+    };
+    window.addEventListener("click", close);
+  }, 0);
+}
+
+function saveBaseDef() {
+  // Write back the .base file
+  const yaml = jsyaml.dump(baseDef, { lineWidth: -1, noRefs: true });
+  const data = new TextEncoder().encode(yaml);
+  globalThis.silverbullet.sendMessage("file-changed");
+  globalThis.silverbullet.sendMessage("file-saved", { data });
+}
+
+// ===================== COLUMN RESIZE BINDING =====================
+function bindColumnResize() {
+  document.querySelectorAll(".col-resizer").forEach(resizer => {
+    resizer.addEventListener("mousedown", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const col = resizer.dataset.col;
+      const th = resizer.closest("th");
+      const startX = e.clientX;
+      const startW = th.offsetWidth;
+      resizer.classList.add("is-dragging");
+      function onMove(ev) {
+        const newW = Math.max(60, startW + (ev.clientX - startX));
+        colWidths[col] = newW;
+        th.style.width = newW + "px";
+        th.style.minWidth = newW + "px";
+      }
+      function onUp() {
+        resizer.classList.remove("is-dragging");
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+      }
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    });
+  });
+}
+
 // ===================== RENDER =====================
 function renderCurrentView() {
   if (!baseDef?.views?.length) {
@@ -645,6 +1002,7 @@ function renderCurrentView() {
   }
   document.getElementById("view-content").innerHTML = html;
   bindClicks();
+  bindColumnResize();
 }
 
 function bindClicks() {
@@ -681,7 +1039,13 @@ function bindClicks() {
       const type = td.dataset.type;
       const input = document.createElement("input");
       input.className = "cell-edit";
-      input.type = type === "number" ? "number" : "text";
+      // Detect date values
+      const isDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(val);
+      const isDateTime = /^\\d{4}-\\d{2}-\\d{2}T/.test(val);
+      if (isDate) input.type = "date";
+      else if (isDateTime) input.type = "datetime-local";
+      else if (type === "number") input.type = "number";
+      else input.type = "text";
       input.value = val;
       td.innerHTML = "";
       td.appendChild(input);
@@ -777,6 +1141,36 @@ function openBase(data) {
 globalThis.silverbullet.addEventListener("file-open", (event) => openBase(event.detail.data));
 globalThis.silverbullet.addEventListener("file-update", (event) => openBase(event.detail.data));
 
+// Panel toggles
+function togglePanel(id, renderFn) {
+  const panel = document.getElementById(id);
+  const isVis = panel.classList.contains("is-visible");
+  // Close all panels
+  document.querySelectorAll("#filter-panel, #sort-panel, #props-panel").forEach(p => p.classList.remove("is-visible"));
+  document.querySelectorAll("#btn-filter, #btn-sort, #btn-props").forEach(b => b.classList.remove("is-active"));
+  if (!isVis) {
+    panel.classList.add("is-visible");
+    renderFn();
+    return true;
+  }
+  return false;
+}
+document.getElementById("btn-filter").addEventListener("click", () => {
+  const active = togglePanel("filter-panel", renderFilterPanel);
+  document.getElementById("btn-filter").classList.toggle("is-active", active);
+});
+document.getElementById("btn-sort").addEventListener("click", () => {
+  const active = togglePanel("sort-panel", renderSortPanel);
+  document.getElementById("btn-sort").classList.toggle("is-active", active);
+});
+document.getElementById("btn-props").addEventListener("click", () => {
+  const active = togglePanel("props-panel", renderPropsPanel);
+  document.getElementById("btn-props").classList.toggle("is-active", active);
+});
+document.getElementById("btn-views").addEventListener("click", (e) => {
+  showViewMenu(e.target.closest(".header-btn"));
+});
+
 // Search toggle
 document.getElementById("btn-search").addEventListener("click", () => {
   searchVisible = !searchVisible;
@@ -827,15 +1221,35 @@ document.getElementById("new-page-name").addEventListener("keydown", (e) => {
   <div id="app">
     <div id="header">
       <div id="tabs"></div>
+      <button class="header-btn" id="btn-views" title="Manage views">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
+        Views
+      </button>
+      <button class="header-btn" id="btn-filter" title="Filter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        Filter
+      </button>
+      <button class="header-btn" id="btn-sort" title="Sort">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="18" x2="12" y2="18"/></svg>
+        Sort
+      </button>
+      <button class="header-btn" id="btn-props" title="Properties">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Properties
+      </button>
       <button class="header-btn" id="btn-search" title="Search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         Search
       </button>
       <span id="result-count"></span>
     </div>
+    <div id="filter-panel"></div>
+    <div id="sort-panel"></div>
+    <div id="props-panel"></div>
     <div id="search-row">
       <input id="search-input" type="text" placeholder="Search all properties..." />
     </div>
+    <div id="view-panel"></div>
     <div id="view-content">
       <div class="msg">Loading...</div>
     </div>

@@ -292,6 +292,39 @@ html, body {
   z-index: 100; overflow: hidden;
 }
 #minimap-canvas { width: 100%; height: 100%; }
+
+/* Animated zoom */
+#canvas-world.is-animating { transition: transform 0.3s cubic-bezier(0.16,1,0.3,1); }
+
+/* Zoomed out: hide labels & text content */
+#canvas-viewport.is-zoomed-out .canvas-group-label { display: none; }
+#canvas-viewport.is-zoomed-out .node-body { display: none; }
+#canvas-viewport.is-zoomed-out .canvas-node-text { font-size: 0; }
+#canvas-viewport.is-zoomed-out .node-path { display: none; }
+
+/* Read-only overlay */
+#canvas-viewport.is-readonly { cursor: default; }
+#canvas-viewport.is-readonly .conn-point,
+#canvas-viewport.is-readonly .resize-handle { display: none !important; }
+
+/* Export overlay */
+#export-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5); z-index: 600; display: none;
+  align-items: center; justify-content: center;
+}
+#export-overlay.is-visible { display: flex; }
+#export-box {
+  background: var(--menu-bg); border-radius: 8px; padding: 24px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3); text-align: center; max-width: 400px;
+}
+#export-box canvas { max-width: 100%; border: 1px solid var(--menu-border); border-radius: 4px; margin: 12px 0; }
+#export-box button {
+  padding: 8px 20px; border: none; border-radius: 4px; cursor: pointer;
+  font-size: 13px; margin: 4px;
+}
+#export-download { background: var(--accent); color: white; }
+#export-close { background: var(--menu-border); color: var(--menu-text); }
 </style>
 
 <script type="module">
@@ -331,6 +364,7 @@ function applyTransform() {
   document.getElementById("canvas-world").style.transform =
     \`translate(\${S.panX}px, \${S.panY}px) scale(\${S.zoom})\`;
   document.getElementById("zoom-level").textContent = Math.round(S.zoom * 100) + "%";
+  updateZoomClass();
   updateMinimap();
 }
 function zoomTo(z, cx, cy) {
@@ -1314,8 +1348,14 @@ function initInteraction() {
       if (!isSelected(nodeId)) selectNode(nodeId, false);
       const node = nodeById(nodeId);
       const items = [];
-      if (node.type === "text") items.push({ label: "Edit text", action: () => startEditText(nodeId) });
+      if (node.type === "text") {
+        items.push({ label: "Edit text", action: () => startEditText(nodeId) });
+        items.push({ label: "Convert to file...", action: () => convertTextToFile(nodeId) });
+      }
       if (node.type === "group") items.push({ label: "Edit label", action: () => startEditLabel(nodeId) });
+      // Follow connections
+      const conns = S.canvas.edges.filter(e => e.fromNode === nodeId || e.toNode === nodeId);
+      if (conns.length > 0) items.push({ label: "Follow connection", action: followConnection });
       items.push({ label: "Change color...", action: () => cycleColor(nodeId) });
       items.push({ label: "Duplicate", action: duplicateSelected });
       if (S.selected.size > 0) items.push({ label: "Zoom to selection", action: zoomToSelection });
@@ -1348,6 +1388,8 @@ function initInteraction() {
         { label: "Add group", action: () => addNode("group", w.x, w.y, { label: "Group" }) },
         "---",
         { label: "Auto-layout", action: autoLayout },
+        { label: "Jump to group...", action: jumpToGroup },
+        { label: "Export as PNG", action: exportPNG },
       ]);
     }
   });
@@ -1388,8 +1430,14 @@ function initInteraction() {
       }
       recomputeBounds(); markDirty();
     }
-    // Zoom to selection
-    if (e.key === "f" && mod) { e.preventDefault(); if (S.selected.size > 0) zoomToSelection(); else fitToContent(); }
+    // Zoom to selection / fit
+    if (e.key === "f" && mod) { e.preventDefault(); if (S.selected.size > 0) zoomToSelection(); else fitToContentAnimated(); }
+    // Jump to group
+    if (e.key === "g" && mod) { e.preventDefault(); jumpToGroup(); }
+    // Follow connection
+    if (e.key === "Enter" && S.selected.size === 1 && !mod) { followConnection(); }
+    // Export
+    if (e.key === "e" && mod && e.shiftKey) { e.preventDefault(); exportPNG(); }
   });
 
   // --- Touch support (pan/zoom only for now) ---
@@ -1421,7 +1469,8 @@ function initInteraction() {
   // --- Toolbar ---
   document.getElementById("btn-zoom-in").addEventListener("click", () => zoomTo(S.zoom*1.25, vp.clientWidth/2, vp.clientHeight/2));
   document.getElementById("btn-zoom-out").addEventListener("click", () => zoomTo(S.zoom/1.25, vp.clientWidth/2, vp.clientHeight/2));
-  document.getElementById("btn-fit").addEventListener("click", fitToContent);
+  document.getElementById("btn-fit").addEventListener("click", fitToContentAnimated);
+  document.getElementById("btn-export").addEventListener("click", exportPNG);
   document.getElementById("btn-100").addEventListener("click", () => zoomTo(1, vp.clientWidth/2, vp.clientHeight/2));
   document.getElementById("btn-layout").addEventListener("click", autoLayout);
   document.getElementById("btn-undo").addEventListener("click", undo);
@@ -1771,6 +1820,178 @@ function autoLayout() {
   fitToContent();
 }
 
+// ===================== EXPORT PNG =====================
+function exportPNG() {
+  const b = S.bounds;
+  const pad = 40;
+  const w = b.maxX - b.minX + pad * 2;
+  const h = b.maxY - b.minY + pad * 2;
+  const scale = 2; // HD export
+  const canvas = document.createElement("canvas");
+  canvas.width = w * scale;
+  canvas.height = h * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--canvas-bg").trim() || "#f5f5f5";
+  ctx.fillRect(0, 0, w, h);
+  const ox = -b.minX + pad;
+  const oy = -b.minY + pad;
+  // Draw groups
+  for (const n of S.canvas.nodes.filter(n => n.type === "group")) {
+    ctx.strokeStyle = "#c0c0c0"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.strokeRect(n.x + ox, n.y + oy, n.width, n.height);
+    ctx.setLineDash([]);
+    if (n.label) {
+      ctx.font = "600 13px sans-serif"; ctx.fillStyle = "#888";
+      ctx.fillText(n.label.toUpperCase(), n.x + ox + 12, n.y + oy - 2);
+    }
+  }
+  // Draw non-group nodes
+  for (const n of S.canvas.nodes.filter(n => n.type !== "group")) {
+    const color = n.color ? getCanvasColor(n.color) : "#ddd";
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--node-bg").trim() || "#fff";
+    ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([]);
+    roundRect(ctx, n.x + ox, n.y + oy, n.width, n.height, 6);
+    ctx.fill(); ctx.stroke();
+    // Title
+    ctx.font = "600 13px sans-serif";
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--node-title-color").trim() || "#333";
+    let title = "";
+    if (n.type === "file") title = fileTitle(n.file);
+    else if (n.type === "text") title = (n.text || "").substring(0, 60);
+    else if (n.type === "link") title = n.url || "";
+    ctx.fillText(title, n.x + ox + 10, n.y + oy + 22, n.width - 20);
+  }
+  // Draw edges
+  ctx.strokeStyle = "#888"; ctx.lineWidth = 2; ctx.setLineDash([]);
+  for (const edge of S.canvas.edges) {
+    const from = nodeById(edge.fromNode), to = nodeById(edge.toNode);
+    if (!from || !to) continue;
+    const ep = edgePath(from, edge.fromSide || "right", to, edge.toSide || "left");
+    const path = new Path2D(ep.path);
+    ctx.save(); ctx.translate(ox, oy); ctx.stroke(path); ctx.restore();
+  }
+  // Show export overlay
+  const overlay = document.getElementById("export-overlay");
+  const preview = document.getElementById("export-preview");
+  preview.width = canvas.width / 2;
+  preview.height = canvas.height / 2;
+  const pctx = preview.getContext("2d");
+  pctx.drawImage(canvas, 0, 0, preview.width, preview.height);
+  overlay.classList.add("is-visible");
+  document.getElementById("export-download").onclick = () => {
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = "canvas.png";
+    a.click();
+  };
+  document.getElementById("export-close").onclick = () => overlay.classList.remove("is-visible");
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+// ===================== CONVERT TEXT TO FILE =====================
+async function convertTextToFile(nodeId) {
+  const node = nodeById(nodeId);
+  if (!node || node.type !== "text") return;
+  showPicker("page", async (file) => {
+    if (!file) return;
+    saveSnapshot();
+    // Write the text content as page
+    const text = node.text || "";
+    try {
+      await globalThis.silverbullet.syscall("space.writePage", file.replace(/\\.md$/, ""), text);
+    } catch (e) { console.error("Failed to write page:", e); }
+    // Convert node type
+    node.type = "file";
+    node.file = file;
+    delete node.text;
+    // Rebuild node element
+    const el = S.nodeEls.get(nodeId);
+    if (el) el.remove();
+    const newEl = createNodeEl(node);
+    document.getElementById("canvas-world").appendChild(newEl);
+    S.nodeEls.set(nodeId, newEl);
+    markDirty();
+  });
+}
+
+// ===================== JUMP TO GROUP =====================
+function jumpToGroup() {
+  const groups = S.canvas.nodes.filter(n => n.type === "group");
+  if (groups.length === 0) return;
+  const items = groups.map(g => ({ label: g.label || g.id, action: () => {
+    const vp = document.getElementById("canvas-viewport");
+    const pad = 40;
+    const cw = g.width + pad * 2, ch = g.height + pad * 2;
+    S.zoom = Math.min(vp.clientWidth / cw, vp.clientHeight / ch, 1.5);
+    S.panX = (vp.clientWidth - cw * S.zoom) / 2 - (g.x - pad) * S.zoom;
+    S.panY = (vp.clientHeight - ch * S.zoom) / 2 - (g.y - pad) * S.zoom;
+    animateTransform();
+  }}));
+  // Show as context menu at center
+  showContextMenu(window.innerWidth / 2 - 80, window.innerHeight / 2 - 60, items);
+}
+
+// ===================== FOLLOW CONNECTION =====================
+function followConnection() {
+  if (S.selected.size !== 1) return;
+  const nodeId = [...S.selected][0];
+  const outgoing = S.canvas.edges.filter(e => e.fromNode === nodeId);
+  const incoming = S.canvas.edges.filter(e => e.toNode === nodeId);
+  const targets = [];
+  for (const e of outgoing) {
+    const n = nodeById(e.toNode);
+    if (n) targets.push({ label: (n.type === "file" ? fileTitle(n.file) : n.type === "text" ? (n.text || "").substring(0, 30) : n.id) + " \\u2192", action: () => {
+      clearSelection(); selectNode(e.toNode); zoomToSelection();
+    }});
+  }
+  for (const e of incoming) {
+    const n = nodeById(e.fromNode);
+    if (n) targets.push({ label: "\\u2190 " + (n.type === "file" ? fileTitle(n.file) : n.type === "text" ? (n.text || "").substring(0, 30) : n.id), action: () => {
+      clearSelection(); selectNode(e.fromNode); zoomToSelection();
+    }});
+  }
+  if (targets.length === 0) return;
+  if (targets.length === 1) { targets[0].action(); return; }
+  showContextMenu(window.innerWidth / 2 - 80, window.innerHeight / 2 - 60, targets);
+}
+
+// ===================== ANIMATED ZOOM =====================
+function animateTransform() {
+  const world = document.getElementById("canvas-world");
+  world.classList.add("is-animating");
+  applyTransform();
+  setTimeout(() => world.classList.remove("is-animating"), 350);
+}
+function fitToContentAnimated() {
+  const vp = document.getElementById("canvas-viewport");
+  const b = S.bounds; const pad = 60;
+  const cw = b.maxX - b.minX + pad * 2;
+  const ch = b.maxY - b.minY + pad * 2;
+  if (cw <= 0 || ch <= 0) return;
+  S.zoom = Math.min(vp.clientWidth / cw, vp.clientHeight / ch, 1);
+  S.panX = (vp.clientWidth - cw * S.zoom) / 2 - (b.minX - pad) * S.zoom;
+  S.panY = (vp.clientHeight - ch * S.zoom) / 2 - (b.minY - pad) * S.zoom;
+  animateTransform();
+}
+
+// ===================== ZOOM-OUT LABEL HIDING =====================
+function updateZoomClass() {
+  const vp = document.getElementById("canvas-viewport");
+  vp.classList.toggle("is-zoomed-out", S.zoom < 0.3);
+}
+
 // ===================== FILE OPEN =====================
 function openCanvas(data) {
   try {
@@ -1837,6 +2058,9 @@ minimapCanvas.height = 120;
     <button class="tb-btn is-active" id="btn-snap" title="Toggle snap to grid">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><circle cx="9" cy="15" r="1.5"/><circle cx="15" cy="9" r="1.5"/><circle cx="15" cy="15" r="1.5"/></svg>
     </button>
+    <button class="tb-btn" id="btn-export" title="Export as PNG (Ctrl+Shift+E)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    </button>
     <div class="tb-sep"></div>
     <div class="tb-drag" data-create-type="text" data-create-label="Text card" title="Drag to add a text card">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="12" y2="17"/></svg>
@@ -1856,6 +2080,16 @@ minimapCanvas.height = 120;
     </div>
   </div>
   <div id="drag-ghost"></div>
+  <div id="export-overlay">
+    <div id="export-box">
+      <div style="font-weight:600;font-size:16px;margin-bottom:8px">Export Canvas</div>
+      <canvas id="export-preview"></canvas>
+      <div>
+        <button id="export-download">Download PNG</button>
+        <button id="export-close">Close</button>
+      </div>
+    </div>
+  </div>
   <div id="picker-overlay">
     <div id="picker-box">
       <input id="picker-input" type="text" autocomplete="off" />
