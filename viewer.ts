@@ -238,6 +238,24 @@ html, body {
 }
 .tb-sep { width: 1px; background: var(--toolbar-border); margin: 4px 2px; }
 
+/* Drag-to-add buttons */
+.tb-drag {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border: 1px dashed var(--toolbar-border); border-radius: 6px;
+  cursor: grab; color: var(--toolbar-text); font-size: 12px; font-weight: 500;
+  background: transparent; transition: background 0.15s, border-color 0.15s;
+  user-select: none; white-space: nowrap;
+}
+.tb-drag:hover { background: rgba(128,128,128,0.1); border-color: var(--accent); }
+.tb-drag:active { cursor: grabbing; }
+.tb-drag svg { width: 14px; height: 14px; flex-shrink: 0; }
+#drag-ghost {
+  position: fixed; pointer-events: none; z-index: 400;
+  background: var(--node-bg); border: 2px dashed var(--accent); border-radius: 6px;
+  opacity: 0.7; display: none; padding: 12px 16px; font-size: 13px;
+  color: var(--text-color); box-shadow: 0 4px 16px var(--drag-shadow);
+}
+
 /* Minimap */
 #minimap {
   position: fixed; bottom: 56px; right: 12px; width: 180px; height: 120px;
@@ -274,6 +292,7 @@ const S = {
   snapGrid: 20,
   snapThreshold: 8,
   clipboard: null,           // { nodes, edges } for copy/paste
+  dragCreate: null,          // { type, label } - dragging from toolbar to create
 };
 
 let idCounter = 0;
@@ -1382,6 +1401,55 @@ function initInteraction() {
     document.getElementById("btn-snap").classList.toggle("is-active", S.snapEnabled);
   });
 
+  // --- Drag-to-create from toolbar ---
+  document.querySelectorAll(".tb-drag").forEach(btn => {
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      const type = btn.dataset.createType;
+      const ghost = document.getElementById("drag-ghost");
+      ghost.textContent = btn.dataset.createLabel || type;
+      ghost.style.display = "block";
+      ghost.style.left = e.clientX + "px";
+      ghost.style.top = e.clientY + "px";
+      S.dragCreate = { type };
+
+      function onMove(ev) {
+        ghost.style.left = (ev.clientX - 40) + "px";
+        ghost.style.top = (ev.clientY - 20) + "px";
+      }
+      function onUp(ev) {
+        ghost.style.display = "none";
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+        if (!S.dragCreate) return;
+        const vpr = vp.getBoundingClientRect();
+        const wx = ev.clientX - vpr.left;
+        const wy = ev.clientY - vpr.top;
+        // Only create if dropped on the canvas area
+        if (wx >= 0 && wy >= 0 && wx <= vpr.width && wy <= vpr.height) {
+          const w = viewportToWorld(wx, wy);
+          const t = S.dragCreate.type;
+          if (t === "text") {
+            const n = addNode("text", w.x - 125, w.y - 75, { text: "" });
+            startEditText(n.id);
+          } else if (t === "group") {
+            addNode("group", w.x - 200, w.y - 150, { label: "Group" });
+          } else if (t === "file") {
+            // Prompt for file path
+            const file = prompt("Page path (e.g. folder/page.md):");
+            if (file) addNode("file", w.x - 125, w.y - 75, { file });
+          } else if (t === "link") {
+            const url = prompt("URL:");
+            if (url) addNode("link", w.x - 125, w.y - 75, { url });
+          }
+        }
+        S.dragCreate = null;
+      }
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    });
+  });
+
   // Close context menu on click elsewhere
   window.addEventListener("click", (e) => {
     if (!e.target.closest("#context-menu")) hideContextMenu();
@@ -1643,7 +1711,25 @@ minimapCanvas.height = 120;
     <button class="tb-btn is-active" id="btn-snap" title="Toggle snap to grid">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><circle cx="9" cy="15" r="1.5"/><circle cx="15" cy="9" r="1.5"/><circle cx="15" cy="15" r="1.5"/></svg>
     </button>
+    <div class="tb-sep"></div>
+    <div class="tb-drag" data-create-type="text" data-create-label="Text card" title="Drag to add a text card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="12" y2="17"/></svg>
+      Text
+    </div>
+    <div class="tb-drag" data-create-type="file" data-create-label="Document" title="Drag to add a document reference">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Doc
+    </div>
+    <div class="tb-drag" data-create-type="link" data-create-label="Web link" title="Drag to add a web link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      Link
+    </div>
+    <div class="tb-drag" data-create-type="group" data-create-label="Group" title="Drag to add a group">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 2"/></svg>
+      Group
+    </div>
   </div>
+  <div id="drag-ghost"></div>
   <div id="minimap"><canvas id="minimap-canvas"></canvas></div>
 </body>
 </html>
