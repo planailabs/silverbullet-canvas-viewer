@@ -256,6 +256,34 @@ html, body {
   color: var(--text-color); box-shadow: 0 4px 16px var(--drag-shadow);
 }
 
+/* Picker overlay */
+#picker-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.3); z-index: 500; display: none;
+  align-items: flex-start; justify-content: center; padding-top: 20vh;
+}
+#picker-overlay.is-visible { display: flex; }
+#picker-box {
+  background: var(--menu-bg); border: 1px solid var(--menu-border);
+  border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  width: 400px; max-height: 360px; display: flex; flex-direction: column;
+  overflow: hidden;
+}
+#picker-input {
+  border: none; border-bottom: 1px solid var(--menu-border); padding: 12px 16px;
+  font-size: 14px; background: transparent; color: var(--text-color);
+  outline: none; width: 100%; box-sizing: border-box;
+}
+#picker-list {
+  flex: 1; overflow-y: auto; padding: 4px 0;
+}
+.picker-item {
+  padding: 8px 16px; cursor: pointer; font-size: 13px; color: var(--menu-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.picker-item:hover, .picker-item.is-active { background: var(--menu-hover); }
+.picker-item .picker-path { color: var(--node-meta-color); font-size: 11px; margin-left: 8px; }
+
 /* Minimap */
 #minimap {
   position: fixed; bottom: 56px; right: 12px; width: 180px; height: 120px;
@@ -1314,7 +1342,9 @@ function initInteraction() {
       }
       // Empty space
       showContextMenu(e.clientX, e.clientY, [
-        { label: "Add text card", action: () => { const n = addNode("text", w.x, w.y, { text: "" }); startEditText(n.id); }},
+        { label: "Add text card", action: () => { const n = addNode("text", w.x, w.y, { text: "" }); snapIntoGroups([n.id]); startEditText(n.id); }},
+        { label: "Add document...", action: () => { showPicker("page", (file) => { if (file) { const n = addNode("file", w.x, w.y, { file }); snapIntoGroups([n.id]); } }); }},
+        { label: "Add link...", action: () => { showPicker("url", (url) => { if (url) { const n = addNode("link", w.x, w.y, { url }); snapIntoGroups([n.id]); } }); }},
         { label: "Add group", action: () => addNode("group", w.x, w.y, { label: "Group" }) },
         "---",
         { label: "Auto-layout", action: autoLayout },
@@ -1431,16 +1461,24 @@ function initInteraction() {
           const t = S.dragCreate.type;
           if (t === "text") {
             const n = addNode("text", w.x - 125, w.y - 75, { text: "" });
+            snapIntoGroups([n.id]);
             startEditText(n.id);
           } else if (t === "group") {
             addNode("group", w.x - 200, w.y - 150, { label: "Group" });
           } else if (t === "file") {
-            // Prompt for file path
-            const file = prompt("Page path (e.g. folder/page.md):");
-            if (file) addNode("file", w.x - 125, w.y - 75, { file });
+            showPicker("page", (file) => {
+              if (file) {
+                const n = addNode("file", w.x - 125, w.y - 75, { file });
+                snapIntoGroups([n.id]);
+              }
+            });
           } else if (t === "link") {
-            const url = prompt("URL:");
-            if (url) addNode("link", w.x - 125, w.y - 75, { url });
+            showPicker("url", (url) => {
+              if (url) {
+                const n = addNode("link", w.x - 125, w.y - 75, { url });
+                snapIntoGroups([n.id]);
+              }
+            });
           }
         }
         S.dragCreate = null;
@@ -1488,6 +1526,94 @@ function autoSide(fromId, toId) {
   const dx = tcx - fcx, dy = tcy - fcy;
   if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "left" : "right";
   return dy > 0 ? "top" : "bottom";
+}
+
+// ===================== PICKER (page/url) =====================
+function showPicker(mode, callback) {
+  // mode: "page" or "url"
+  const overlay = document.getElementById("picker-overlay");
+  const input = document.getElementById("picker-input");
+  const list = document.getElementById("picker-list");
+  overlay.classList.add("is-visible");
+  input.value = "";
+  input.placeholder = mode === "page" ? "Search pages..." : "Enter URL (https://...)";
+  list.innerHTML = "";
+  input.focus();
+  let items = [];
+  let activeIdx = 0;
+
+  function close() {
+    overlay.classList.remove("is-visible");
+    input.removeEventListener("input", onInput);
+    input.removeEventListener("keydown", onKey);
+    overlay.removeEventListener("click", onOverlayClick);
+  }
+  function select(value) { close(); callback(value); }
+
+  function renderList(filter) {
+    list.innerHTML = "";
+    const filtered = filter
+      ? items.filter(i => i.toLowerCase().includes(filter.toLowerCase()))
+      : items;
+    activeIdx = 0;
+    filtered.slice(0, 50).forEach((item, idx) => {
+      const el = document.createElement("div");
+      el.className = "picker-item" + (idx === 0 ? " is-active" : "");
+      el.textContent = item;
+      el.addEventListener("click", () => select(mode === "page" ? item + ".md" : item));
+      list.appendChild(el);
+    });
+  }
+
+  function onInput() {
+    const v = input.value;
+    if (mode === "url") {
+      // For URL, no list - just type
+      list.innerHTML = "";
+      return;
+    }
+    renderList(v);
+  }
+
+  function onKey(e) {
+    const children = list.querySelectorAll(".picker-item");
+    if (e.key === "Escape") { close(); e.preventDefault(); return; }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (mode === "url") {
+        if (input.value.trim()) select(input.value.trim());
+      } else {
+        const active = list.querySelector(".picker-item.is-active");
+        if (active) select(active.textContent + ".md");
+        else if (input.value.trim()) select(input.value.trim() + ".md");
+      }
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      children.forEach(c => c.classList.remove("is-active"));
+      if (e.key === "ArrowDown") activeIdx = Math.min(activeIdx + 1, children.length - 1);
+      else activeIdx = Math.max(activeIdx - 1, 0);
+      children[activeIdx]?.classList.add("is-active");
+      children[activeIdx]?.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function onOverlayClick(e) {
+    if (e.target === overlay) close();
+  }
+
+  input.addEventListener("input", onInput);
+  input.addEventListener("keydown", onKey);
+  overlay.addEventListener("click", onOverlayClick);
+
+  if (mode === "page") {
+    // Load pages list
+    globalThis.silverbullet.syscall("space.listPages").then(pages => {
+      items = pages.map(p => p.name).sort();
+      renderList("");
+    }).catch(() => { items = []; });
+  }
 }
 
 // ===================== COLOR CYCLING =====================
@@ -1730,6 +1856,12 @@ minimapCanvas.height = 120;
     </div>
   </div>
   <div id="drag-ghost"></div>
+  <div id="picker-overlay">
+    <div id="picker-box">
+      <input id="picker-input" type="text" autocomplete="off" />
+      <div id="picker-list"></div>
+    </div>
+  </div>
   <div id="minimap"><canvas id="minimap-canvas"></canvas></div>
 </body>
 </html>
