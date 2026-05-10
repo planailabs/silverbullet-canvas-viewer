@@ -1,7 +1,13 @@
 {
   "version": "5",
   "specifiers": {
+    "jsr:@silverbulletmd/silverbullet@^2.5.2": "2.5.2",
     "npm:@silverbulletmd/silverbullet@*": "2.7.0_react@19.2.6"
+  },
+  "jsr": {
+    "@silverbulletmd/silverbullet@2.5.2": {
+      "integrity": "378fd6a8a251e2e8547fe61661db17cecfa99b60f31068c4f237508800291b54"
+    }
   },
   "npm": {
     "@cfworker/json-schema@4.1.1": {
@@ -695,7 +701,7 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@silverbulletmd/silverbullet@~0.10.4"
+      "jsr:@silverbulletmd/silverbullet@^2.5.2"
     ]
   }
 }

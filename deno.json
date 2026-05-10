@@ -1,6 +1,6 @@
 {
   "imports": {
-    "@silverbulletmd/silverbullet": "jsr:@silverbulletmd/silverbullet@^0.10.4"
+    "@silverbulletmd/silverbullet": "jsr:@silverbulletmd/silverbullet@^2.5.2"
   },
   "tasks": {
     "build": "deno run -A npm:@silverbulletmd/silverbullet canvas-viewer.plug.yaml",
