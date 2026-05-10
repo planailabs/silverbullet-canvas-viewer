@@ -1,4 +1,4 @@
-function b(e){let t=atob(e),o=t.length,n=new Uint8Array(o);for(let r=0;r<o;r++)n[r]=t.charCodeAt(r);return n}function g(e){typeof e=="string"&&(e=new TextEncoder().encode(e));let t="",o=e.byteLength;for(let n=0;n<o;n++)t+=String.fromCharCode(e[n]);return btoa(t)}var k=new Uint8Array(16),x=class{constructor(e="",t=1e3){this.prefix=e,this.maxCaptureSize=t,this.prefix=e,this.originalConsole={log:console.log.bind(console),info:console.info.bind(console),warn:console.warn.bind(console),error:console.error.bind(console),debug:console.debug.bind(console)},this.patchConsole()}originalConsole;logBuffer=[];patchConsole(){let e=t=>(...o)=>{let n=this.prefix?[this.prefix,...o]:o;this.originalConsole[t](...n),this.captureLog(t,o)};console.log=e("log"),console.info=e("info"),console.warn=e("warn"),console.error=e("error"),console.debug=e("debug")}captureLog(e,t){let o={level:e,timestamp:Date.now(),message:t.map(n=>{if(typeof n=="string")return n;try{return JSON.stringify(n)}catch{return String(n)}}).join(" ")};this.logBuffer.push(o),this.logBuffer.length>this.maxCaptureSize&&this.logBuffer.shift()}async postToServer(e,t){if(this.logBuffer.length>0){let n=[...this.logBuffer];this.logBuffer=[];try{if(!(await fetch(e,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(n.map(s=>({...s,source:t})))})).ok)throw new Error("Failed to post logs to server")}catch(r){console.warn("Could not post logs to server",r.message),this.logBuffer.unshift(...n)}}}},p;function y(e=""){return p=new x(e),p}var i=e=>{throw new Error("Not initialized yet")},c=typeof window>"u"&&typeof globalThis.WebSocketPair>"u",l=new Map,d=0;c&&(globalThis.syscall=async(e,...t)=>await new Promise((o,n)=>{d++,l.set(d,{resolve:o,reject:n}),i({type:"sys",id:d,name:e,args:t})}));function u(e,t,o){c&&(i=o,self.addEventListener("message",n=>{(async()=>{let r=n.data;switch(r.type){case"inv":{let s=e[r.name];if(!s)throw new Error(`Function not loaded: ${r.name}`);try{let a=await Promise.resolve(s(...r.args||[]));i({type:"invr",id:r.id,result:a})}catch(a){console.error("An exception was thrown as a result of invoking function",r.name,"error:",a.message),i({type:"invr",id:r.id,error:a.message})}}break;case"sysr":{let s=r.id,a=l.get(s);if(!a)throw Error("Invalid request id");l.delete(s),r.error?a.reject(new Error(r.error)):a.resolve(r.result)}break}})().catch(console.error)}),i({type:"manifest",manifest:t}),y(`[${t.name} plug]`))}async function w(e,t){if(typeof e!="string"){let o=new Uint8Array(await e.arrayBuffer()),n=o.length>0?g(o):void 0;t={method:e.method,headers:Object.fromEntries(e.headers.entries()),base64Body:n},e=e.url}return syscall("sandboxFetch.fetch",e,t)}globalThis.nativeFetch=globalThis.fetch;function S(){globalThis.fetch=async(e,t)=>{let o=t?.body?g(new Uint8Array(await new Response(t.body).arrayBuffer())):void 0,n=await w(e,t&&{method:t.method,headers:t.headers,base64Body:o});return new Response(n.base64Body?b(n.base64Body):null,{status:n.status,headers:n.headers})}}c&&S();function h(){return{html:`
+function b(e){let t=atob(e),o=t.length,n=new Uint8Array(o);for(let r=0;r<o;r++)n[r]=t.charCodeAt(r);return n}function g(e){typeof e=="string"&&(e=new TextEncoder().encode(e));let t="",o=e.byteLength;for(let n=0;n<o;n++)t+=String.fromCharCode(e[n]);return btoa(t)}var k=new Uint8Array(16),x=class{constructor(e="",t=1e3){this.prefix=e,this.maxCaptureSize=t,this.prefix=e,this.originalConsole={log:console.log.bind(console),info:console.info.bind(console),warn:console.warn.bind(console),error:console.error.bind(console),debug:console.debug.bind(console)},this.patchConsole()}originalConsole;logBuffer=[];patchConsole(){let e=t=>(...o)=>{let n=this.prefix?[this.prefix,...o]:o;this.originalConsole[t](...n),this.captureLog(t,o)};console.log=e("log"),console.info=e("info"),console.warn=e("warn"),console.error=e("error"),console.debug=e("debug")}captureLog(e,t){let o={level:e,timestamp:Date.now(),message:t.map(n=>{if(typeof n=="string")return n;try{return JSON.stringify(n)}catch{return String(n)}}).join(" ")};this.logBuffer.push(o),this.logBuffer.length>this.maxCaptureSize&&this.logBuffer.shift()}async postToServer(e,t){if(this.logBuffer.length>0){let n=[...this.logBuffer];this.logBuffer=[];try{if(!(await fetch(e,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(n.map(i=>({...i,source:t})))})).ok)throw new Error("Failed to post logs to server")}catch(r){console.warn("Could not post logs to server",r.message),this.logBuffer.unshift(...n)}}}},p;function y(e=""){return p=new x(e),p}var s=e=>{throw new Error("Not initialized yet")},c=typeof window>"u"&&typeof globalThis.WebSocketPair>"u",d=new Map,l=0;c&&(globalThis.syscall=async(e,...t)=>await new Promise((o,n)=>{l++,d.set(l,{resolve:o,reject:n}),s({type:"sys",id:l,name:e,args:t})}));function u(e,t,o){c&&(s=o,self.addEventListener("message",n=>{(async()=>{let r=n.data;switch(r.type){case"inv":{let i=e[r.name];if(!i)throw new Error(`Function not loaded: ${r.name}`);try{let a=await Promise.resolve(i(...r.args||[]));s({type:"invr",id:r.id,result:a})}catch(a){console.error("An exception was thrown as a result of invoking function",r.name,"error:",a.message),s({type:"invr",id:r.id,error:a.message})}}break;case"sysr":{let i=r.id,a=d.get(i);if(!a)throw Error("Invalid request id");d.delete(i),r.error?a.reject(new Error(r.error)):a.resolve(r.result)}break}})().catch(console.error)}),s({type:"manifest",manifest:t}),y(`[${t.name} plug]`))}async function w(e,t){if(typeof e!="string"){let o=new Uint8Array(await e.arrayBuffer()),n=o.length>0?g(o):void 0;t={method:e.method,headers:Object.fromEntries(e.headers.entries()),base64Body:n},e=e.url}return syscall("sandboxFetch.fetch",e,t)}globalThis.nativeFetch=globalThis.fetch;function S(){globalThis.fetch=async(e,t)=>{let o=t?.body?g(new Uint8Array(await new Response(t.body).arrayBuffer())):void 0,n=await w(e,t&&{method:t.method,headers:t.headers,base64Body:o});return new Response(n.base64Body?b(n.base64Body):null,{status:n.status,headers:n.headers})}}c&&S();function f(){return{html:`
 <html>
 <head>
 <style>
@@ -290,6 +290,39 @@ html, body {
   z-index: 100; overflow: hidden;
 }
 #minimap-canvas { width: 100%; height: 100%; }
+
+/* Animated zoom */
+#canvas-world.is-animating { transition: transform 0.3s cubic-bezier(0.16,1,0.3,1); }
+
+/* Zoomed out: hide labels & text content */
+#canvas-viewport.is-zoomed-out .canvas-group-label { display: none; }
+#canvas-viewport.is-zoomed-out .node-body { display: none; }
+#canvas-viewport.is-zoomed-out .canvas-node-text { font-size: 0; }
+#canvas-viewport.is-zoomed-out .node-path { display: none; }
+
+/* Read-only overlay */
+#canvas-viewport.is-readonly { cursor: default; }
+#canvas-viewport.is-readonly .conn-point,
+#canvas-viewport.is-readonly .resize-handle { display: none !important; }
+
+/* Export overlay */
+#export-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5); z-index: 600; display: none;
+  align-items: center; justify-content: center;
+}
+#export-overlay.is-visible { display: flex; }
+#export-box {
+  background: var(--menu-bg); border-radius: 8px; padding: 24px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3); text-align: center; max-width: 400px;
+}
+#export-box canvas { max-width: 100%; border: 1px solid var(--menu-border); border-radius: 4px; margin: 12px 0; }
+#export-box button {
+  padding: 8px 20px; border: none; border-radius: 4px; cursor: pointer;
+  font-size: 13px; margin: 4px;
+}
+#export-download { background: var(--accent); color: white; }
+#export-close { background: var(--menu-border); color: var(--menu-text); }
 </style>
 
 <script type="module">
@@ -329,6 +362,7 @@ function applyTransform() {
   document.getElementById("canvas-world").style.transform =
     \`translate(\${S.panX}px, \${S.panY}px) scale(\${S.zoom})\`;
   document.getElementById("zoom-level").textContent = Math.round(S.zoom * 100) + "%";
+  updateZoomClass();
   updateMinimap();
 }
 function zoomTo(z, cx, cy) {
@@ -1312,8 +1346,14 @@ function initInteraction() {
       if (!isSelected(nodeId)) selectNode(nodeId, false);
       const node = nodeById(nodeId);
       const items = [];
-      if (node.type === "text") items.push({ label: "Edit text", action: () => startEditText(nodeId) });
+      if (node.type === "text") {
+        items.push({ label: "Edit text", action: () => startEditText(nodeId) });
+        items.push({ label: "Convert to file...", action: () => convertTextToFile(nodeId) });
+      }
       if (node.type === "group") items.push({ label: "Edit label", action: () => startEditLabel(nodeId) });
+      // Follow connections
+      const conns = S.canvas.edges.filter(e => e.fromNode === nodeId || e.toNode === nodeId);
+      if (conns.length > 0) items.push({ label: "Follow connection", action: followConnection });
       items.push({ label: "Change color...", action: () => cycleColor(nodeId) });
       items.push({ label: "Duplicate", action: duplicateSelected });
       if (S.selected.size > 0) items.push({ label: "Zoom to selection", action: zoomToSelection });
@@ -1346,6 +1386,8 @@ function initInteraction() {
         { label: "Add group", action: () => addNode("group", w.x, w.y, { label: "Group" }) },
         "---",
         { label: "Auto-layout", action: autoLayout },
+        { label: "Jump to group...", action: jumpToGroup },
+        { label: "Export as PNG", action: exportPNG },
       ]);
     }
   });
@@ -1386,8 +1428,14 @@ function initInteraction() {
       }
       recomputeBounds(); markDirty();
     }
-    // Zoom to selection
-    if (e.key === "f" && mod) { e.preventDefault(); if (S.selected.size > 0) zoomToSelection(); else fitToContent(); }
+    // Zoom to selection / fit
+    if (e.key === "f" && mod) { e.preventDefault(); if (S.selected.size > 0) zoomToSelection(); else fitToContentAnimated(); }
+    // Jump to group
+    if (e.key === "g" && mod) { e.preventDefault(); jumpToGroup(); }
+    // Follow connection
+    if (e.key === "Enter" && S.selected.size === 1 && !mod) { followConnection(); }
+    // Export
+    if (e.key === "e" && mod && e.shiftKey) { e.preventDefault(); exportPNG(); }
   });
 
   // --- Touch support (pan/zoom only for now) ---
@@ -1419,7 +1467,8 @@ function initInteraction() {
   // --- Toolbar ---
   document.getElementById("btn-zoom-in").addEventListener("click", () => zoomTo(S.zoom*1.25, vp.clientWidth/2, vp.clientHeight/2));
   document.getElementById("btn-zoom-out").addEventListener("click", () => zoomTo(S.zoom/1.25, vp.clientWidth/2, vp.clientHeight/2));
-  document.getElementById("btn-fit").addEventListener("click", fitToContent);
+  document.getElementById("btn-fit").addEventListener("click", fitToContentAnimated);
+  document.getElementById("btn-export").addEventListener("click", exportPNG);
   document.getElementById("btn-100").addEventListener("click", () => zoomTo(1, vp.clientWidth/2, vp.clientHeight/2));
   document.getElementById("btn-layout").addEventListener("click", autoLayout);
   document.getElementById("btn-undo").addEventListener("click", undo);
@@ -1769,6 +1818,178 @@ function autoLayout() {
   fitToContent();
 }
 
+// ===================== EXPORT PNG =====================
+function exportPNG() {
+  const b = S.bounds;
+  const pad = 40;
+  const w = b.maxX - b.minX + pad * 2;
+  const h = b.maxY - b.minY + pad * 2;
+  const scale = 2; // HD export
+  const canvas = document.createElement("canvas");
+  canvas.width = w * scale;
+  canvas.height = h * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--canvas-bg").trim() || "#f5f5f5";
+  ctx.fillRect(0, 0, w, h);
+  const ox = -b.minX + pad;
+  const oy = -b.minY + pad;
+  // Draw groups
+  for (const n of S.canvas.nodes.filter(n => n.type === "group")) {
+    ctx.strokeStyle = "#c0c0c0"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.strokeRect(n.x + ox, n.y + oy, n.width, n.height);
+    ctx.setLineDash([]);
+    if (n.label) {
+      ctx.font = "600 13px sans-serif"; ctx.fillStyle = "#888";
+      ctx.fillText(n.label.toUpperCase(), n.x + ox + 12, n.y + oy - 2);
+    }
+  }
+  // Draw non-group nodes
+  for (const n of S.canvas.nodes.filter(n => n.type !== "group")) {
+    const color = n.color ? getCanvasColor(n.color) : "#ddd";
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--node-bg").trim() || "#fff";
+    ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([]);
+    roundRect(ctx, n.x + ox, n.y + oy, n.width, n.height, 6);
+    ctx.fill(); ctx.stroke();
+    // Title
+    ctx.font = "600 13px sans-serif";
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--node-title-color").trim() || "#333";
+    let title = "";
+    if (n.type === "file") title = fileTitle(n.file);
+    else if (n.type === "text") title = (n.text || "").substring(0, 60);
+    else if (n.type === "link") title = n.url || "";
+    ctx.fillText(title, n.x + ox + 10, n.y + oy + 22, n.width - 20);
+  }
+  // Draw edges
+  ctx.strokeStyle = "#888"; ctx.lineWidth = 2; ctx.setLineDash([]);
+  for (const edge of S.canvas.edges) {
+    const from = nodeById(edge.fromNode), to = nodeById(edge.toNode);
+    if (!from || !to) continue;
+    const ep = edgePath(from, edge.fromSide || "right", to, edge.toSide || "left");
+    const path = new Path2D(ep.path);
+    ctx.save(); ctx.translate(ox, oy); ctx.stroke(path); ctx.restore();
+  }
+  // Show export overlay
+  const overlay = document.getElementById("export-overlay");
+  const preview = document.getElementById("export-preview");
+  preview.width = canvas.width / 2;
+  preview.height = canvas.height / 2;
+  const pctx = preview.getContext("2d");
+  pctx.drawImage(canvas, 0, 0, preview.width, preview.height);
+  overlay.classList.add("is-visible");
+  document.getElementById("export-download").onclick = () => {
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = "canvas.png";
+    a.click();
+  };
+  document.getElementById("export-close").onclick = () => overlay.classList.remove("is-visible");
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+// ===================== CONVERT TEXT TO FILE =====================
+async function convertTextToFile(nodeId) {
+  const node = nodeById(nodeId);
+  if (!node || node.type !== "text") return;
+  showPicker("page", async (file) => {
+    if (!file) return;
+    saveSnapshot();
+    // Write the text content as page
+    const text = node.text || "";
+    try {
+      await globalThis.silverbullet.syscall("space.writePage", file.replace(/\\.md$/, ""), text);
+    } catch (e) { console.error("Failed to write page:", e); }
+    // Convert node type
+    node.type = "file";
+    node.file = file;
+    delete node.text;
+    // Rebuild node element
+    const el = S.nodeEls.get(nodeId);
+    if (el) el.remove();
+    const newEl = createNodeEl(node);
+    document.getElementById("canvas-world").appendChild(newEl);
+    S.nodeEls.set(nodeId, newEl);
+    markDirty();
+  });
+}
+
+// ===================== JUMP TO GROUP =====================
+function jumpToGroup() {
+  const groups = S.canvas.nodes.filter(n => n.type === "group");
+  if (groups.length === 0) return;
+  const items = groups.map(g => ({ label: g.label || g.id, action: () => {
+    const vp = document.getElementById("canvas-viewport");
+    const pad = 40;
+    const cw = g.width + pad * 2, ch = g.height + pad * 2;
+    S.zoom = Math.min(vp.clientWidth / cw, vp.clientHeight / ch, 1.5);
+    S.panX = (vp.clientWidth - cw * S.zoom) / 2 - (g.x - pad) * S.zoom;
+    S.panY = (vp.clientHeight - ch * S.zoom) / 2 - (g.y - pad) * S.zoom;
+    animateTransform();
+  }}));
+  // Show as context menu at center
+  showContextMenu(window.innerWidth / 2 - 80, window.innerHeight / 2 - 60, items);
+}
+
+// ===================== FOLLOW CONNECTION =====================
+function followConnection() {
+  if (S.selected.size !== 1) return;
+  const nodeId = [...S.selected][0];
+  const outgoing = S.canvas.edges.filter(e => e.fromNode === nodeId);
+  const incoming = S.canvas.edges.filter(e => e.toNode === nodeId);
+  const targets = [];
+  for (const e of outgoing) {
+    const n = nodeById(e.toNode);
+    if (n) targets.push({ label: (n.type === "file" ? fileTitle(n.file) : n.type === "text" ? (n.text || "").substring(0, 30) : n.id) + " \\u2192", action: () => {
+      clearSelection(); selectNode(e.toNode); zoomToSelection();
+    }});
+  }
+  for (const e of incoming) {
+    const n = nodeById(e.fromNode);
+    if (n) targets.push({ label: "\\u2190 " + (n.type === "file" ? fileTitle(n.file) : n.type === "text" ? (n.text || "").substring(0, 30) : n.id), action: () => {
+      clearSelection(); selectNode(e.fromNode); zoomToSelection();
+    }});
+  }
+  if (targets.length === 0) return;
+  if (targets.length === 1) { targets[0].action(); return; }
+  showContextMenu(window.innerWidth / 2 - 80, window.innerHeight / 2 - 60, targets);
+}
+
+// ===================== ANIMATED ZOOM =====================
+function animateTransform() {
+  const world = document.getElementById("canvas-world");
+  world.classList.add("is-animating");
+  applyTransform();
+  setTimeout(() => world.classList.remove("is-animating"), 350);
+}
+function fitToContentAnimated() {
+  const vp = document.getElementById("canvas-viewport");
+  const b = S.bounds; const pad = 60;
+  const cw = b.maxX - b.minX + pad * 2;
+  const ch = b.maxY - b.minY + pad * 2;
+  if (cw <= 0 || ch <= 0) return;
+  S.zoom = Math.min(vp.clientWidth / cw, vp.clientHeight / ch, 1);
+  S.panX = (vp.clientWidth - cw * S.zoom) / 2 - (b.minX - pad) * S.zoom;
+  S.panY = (vp.clientHeight - ch * S.zoom) / 2 - (b.minY - pad) * S.zoom;
+  animateTransform();
+}
+
+// ===================== ZOOM-OUT LABEL HIDING =====================
+function updateZoomClass() {
+  const vp = document.getElementById("canvas-viewport");
+  vp.classList.toggle("is-zoomed-out", S.zoom < 0.3);
+}
+
 // ===================== FILE OPEN =====================
 function openCanvas(data) {
   try {
@@ -1835,6 +2056,9 @@ minimapCanvas.height = 120;
     <button class="tb-btn is-active" id="btn-snap" title="Toggle snap to grid">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><circle cx="9" cy="15" r="1.5"/><circle cx="15" cy="9" r="1.5"/><circle cx="15" cy="15" r="1.5"/></svg>
     </button>
+    <button class="tb-btn" id="btn-export" title="Export as PNG (Ctrl+Shift+E)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    </button>
     <div class="tb-sep"></div>
     <div class="tb-drag" data-create-type="text" data-create-label="Text card" title="Drag to add a text card">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="12" y2="17"/></svg>
@@ -1854,6 +2078,16 @@ minimapCanvas.height = 120;
     </div>
   </div>
   <div id="drag-ghost"></div>
+  <div id="export-overlay">
+    <div id="export-box">
+      <div style="font-weight:600;font-size:16px;margin-bottom:8px">Export Canvas</div>
+      <canvas id="export-preview"></canvas>
+      <div>
+        <button id="export-download">Download PNG</button>
+        <button id="export-close">Close</button>
+      </div>
+    </div>
+  </div>
   <div id="picker-overlay">
     <div id="picker-box">
       <input id="picker-input" type="text" autocomplete="off" />
@@ -1863,7 +2097,7 @@ minimapCanvas.height = 120;
   <div id="minimap"><canvas id="minimap-canvas"></canvas></div>
 </body>
 </html>
-`}}function f(){return{html:`
+`}}function m(){return{html:`
 <html>
 <head>
 <style>
@@ -2025,6 +2259,129 @@ html, body {
   letter-spacing: 0.03em;
 }
 
+/* Editable cells */
+.base-table td.is-editable { cursor: text; }
+.base-table td.is-editable:hover { background: var(--accent-bg); }
+.cell-edit {
+  border: none; outline: none; background: var(--accent-bg); color: var(--text);
+  font: inherit; width: 100%; padding: 4px 6px; border-radius: 3px;
+  box-sizing: border-box; box-shadow: 0 0 0 2px var(--accent);
+}
+.cell-edit:focus { background: var(--bg); }
+.cell-checkbox { cursor: pointer; font-size: 16px; user-select: none; }
+.cell-checkbox:hover { opacity: 0.7; }
+
+/* Row actions */
+.row-actions { opacity: 0; transition: opacity 0.1s; white-space: nowrap; }
+tr:hover .row-actions { opacity: 1; }
+.row-action-btn {
+  background: none; border: none; cursor: pointer; color: var(--text2);
+  font-size: 12px; padding: 2px 4px; border-radius: 3px;
+}
+.row-action-btn:hover { background: var(--hover); color: var(--accent); }
+.row-action-btn.danger:hover { color: #e63946; }
+
+/* Add row */
+.add-row-bar {
+  padding: 8px 16px; border-top: 1px solid var(--border);
+  display: flex; gap: 8px; align-items: center; flex-shrink: 0;
+}
+.add-row-input {
+  flex: 1; border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font-size: 13px; background: var(--bg);
+  color: var(--text); outline: none; box-sizing: border-box;
+}
+.add-row-input:focus { border-color: var(--accent); }
+.add-row-btn {
+  padding: 6px 14px; border: none; border-radius: 4px;
+  background: var(--accent); color: white; font-size: 13px;
+  cursor: pointer; font-weight: 500; white-space: nowrap;
+}
+.add-row-btn:hover { opacity: 0.9; }
+
+/* Column resizer */
+.col-resizer {
+  position: absolute; right: -2px; top: 0; bottom: 0; width: 5px;
+  cursor: col-resize; z-index: 3;
+}
+.col-resizer:hover, .col-resizer.is-dragging { background: var(--accent); opacity: 0.4; }
+.base-table th { position: relative; }
+
+/* Filter builder panel */
+#filter-panel {
+  border-bottom: 1px solid var(--border); padding: 10px 16px;
+  background: var(--bg2); display: none; font-size: 13px;
+}
+#filter-panel.is-visible { display: block; }
+.filter-row {
+  display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap;
+}
+.filter-select, .filter-input {
+  border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px;
+  font-size: 12px; background: var(--bg); color: var(--text); outline: none;
+}
+.filter-select:focus, .filter-input:focus { border-color: var(--accent); }
+.filter-conjunction { font-size: 11px; font-weight: 600; color: var(--text2); padding: 0 4px; }
+.filter-remove { cursor: pointer; color: var(--text2); font-size: 14px; padding: 2px 4px; border: none; background: none; }
+.filter-remove:hover { color: #e63946; }
+.filter-add-btn {
+  font-size: 12px; color: var(--accent); background: none; border: 1px dashed var(--accent);
+  border-radius: 4px; padding: 3px 10px; cursor: pointer;
+}
+.filter-add-btn:hover { background: var(--accent-bg); }
+
+/* Sort panel */
+#sort-panel {
+  border-bottom: 1px solid var(--border); padding: 10px 16px;
+  background: var(--bg2); display: none; font-size: 13px;
+}
+#sort-panel.is-visible { display: block; }
+.sort-row {
+  display: flex; gap: 6px; align-items: center; margin-bottom: 6px;
+}
+.sort-grip { cursor: grab; color: var(--text2); font-size: 14px; }
+
+/* Properties panel */
+#props-panel {
+  border-bottom: 1px solid var(--border); padding: 10px 16px;
+  background: var(--bg2); display: none; font-size: 13px;
+}
+#props-panel.is-visible { display: block; }
+.prop-toggle {
+  display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; font-size: 12px;
+}
+.prop-toggle input { cursor: pointer; }
+
+/* View CRUD panel */
+#view-panel {
+  position: fixed; background: var(--menu-bg); border: 1px solid var(--menu-border);
+  border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 300;
+  padding: 8px; min-width: 200px; display: none; font-size: 13px;
+}
+#view-panel.is-visible { display: block; }
+.view-panel-item {
+  padding: 6px 12px; cursor: pointer; border-radius: 4px; color: var(--menu-text);
+}
+.view-panel-item:hover { background: var(--menu-hover); }
+.view-panel-input {
+  width: 100%; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px;
+  font-size: 12px; background: var(--bg); color: var(--text); outline: none;
+  box-sizing: border-box; margin: 4px 0;
+}
+
+/* Date picker */
+input[type="date"], input[type="datetime-local"] {
+  border: 1px solid var(--border); border-radius: 3px; padding: 3px 6px;
+  font-size: 12px; background: var(--bg); color: var(--text);
+}
+
+/* Card cover */
+.card-cover {
+  height: 80px; background-size: cover; background-position: center;
+  border-radius: 5px 5px 0 0; margin: -10px -12px 8px;
+  background-color: var(--bg2);
+}
+
 /* Empty / loading */
 .msg { padding: 60px 40px; text-align: center; color: var(--text2); font-size: 14px; }
 .msg-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
@@ -2039,6 +2396,13 @@ let sortCol = null;
 let sortDir = 1;
 let searchText = "";
 let searchVisible = false;
+let uiFilters = [];      // [{prop, op, value}]
+let uiSorts = [];         // [{prop, dir}]
+let hiddenCols = new Set();
+let colWidths = {};        // col -> px
+let filterPanelVisible = false;
+let sortPanelVisible = false;
+let propsPanelVisible = false;
 
 // ===================== FRONTMATTER =====================
 function parseFrontmatter(text) {
@@ -2114,17 +2478,106 @@ async function loadData() {
       }
     }
     allPages = results;
+    applyFormulas(allPages);
     renderCurrentView();
   } catch (e) {
     document.getElementById("view-content").innerHTML = '<div class="msg">Error: ' + esc(e.message) + '</div>';
   }
 }
 
+// ===================== EDITING =====================
+async function updateProperty(pageName, prop, newVal) {
+  try {
+    const text = await globalThis.silverbullet.syscall("space.readPage", pageName);
+    let newText;
+    if (text.startsWith("---")) {
+      const end = text.indexOf("---", 3);
+      if (end === -1) return;
+      const fmText = text.substring(3, end);
+      const fm = jsyaml.load(fmText) || {};
+      fm[prop] = newVal;
+      newText = "---\\n" + jsyaml.dump(fm, { lineWidth: -1 }).trimEnd() + "\\n---" + text.substring(end + 3);
+    } else {
+      const fm = {};
+      fm[prop] = newVal;
+      newText = "---\\n" + jsyaml.dump(fm, { lineWidth: -1 }).trimEnd() + "\\n---\\n" + text;
+    }
+    await globalThis.silverbullet.syscall("space.writePage", pageName, newText);
+    // Update local cache
+    const page = allPages.find(p => p.name === pageName);
+    if (page) page.props[prop] = newVal;
+  } catch (e) {
+    console.error("Failed to update property:", e);
+  }
+}
+
+async function createPage(folder, name, props) {
+  const pageName = folder ? folder + "/" + name : name;
+  let fm = { ...props };
+  const text = "---\\n" + jsyaml.dump(fm, { lineWidth: -1 }).trimEnd() + "\\n---\\n";
+  try {
+    await globalThis.silverbullet.syscall("space.writePage", pageName, text);
+    // Add to local cache
+    const pageProps = { ...fm, "file.name": pageName, "file.ext": "md" };
+    allPages.push({ name: pageName, props: pageProps });
+    renderCurrentView();
+  } catch (e) {
+    console.error("Failed to create page:", e);
+  }
+}
+
+async function deletePage(pageName) {
+  try {
+    await globalThis.silverbullet.syscall("space.deletePage", pageName);
+    allPages = allPages.filter(p => p.name !== pageName);
+    renderCurrentView();
+  } catch (e) {
+    console.error("Failed to delete page:", e);
+  }
+}
+
+function getFolder() {
+  // Infer folder from filters
+  if (!baseDef?.filters) return "";
+  function findFolder(f) {
+    if (Array.isArray(f)) {
+      for (const item of f) { const r = findFolder(item); if (r) return r; }
+    }
+    if (typeof f === "object" && f !== null) {
+      if (f.and) return findFolder(f.and);
+      if (f.or) return findFolder(f.or);
+    }
+    if (typeof f === "string") {
+      const m = f.match(/file\\.inFolder\\("(.+)"\\)/);
+      if (m) return m[1];
+    }
+    return null;
+  }
+  return findFolder(baseDef.filters) || "";
+}
+
 // ===================== GETTERS =====================
 function getFilteredPages(view) {
   let pages = allPages.filter(p => matchFilter(baseDef.filters, p));
   if (view.filters) pages = pages.filter(p => matchFilter(view.filters, p));
-  if (view.limit) pages = pages.slice(0, view.limit);
+  // UI filters
+  for (const f of uiFilters) {
+    if (!f.prop || !f.op) continue;
+    pages = pages.filter(p => {
+      const v = p.props[f.prop];
+      const fv = pv(f.value || "");
+      switch (f.op) {
+        case "==": return String(v) === String(fv) || v === fv;
+        case "!=": return String(v) !== String(fv) && v !== fv;
+        case ">": return v > fv;
+        case "<": return v < fv;
+        case "contains": return String(v || "").toLowerCase().includes(String(fv).toLowerCase());
+        case "empty": return v === null || v === undefined || v === "";
+        case "not empty": return v !== null && v !== undefined && v !== "";
+        default: return true;
+      }
+    });
+  }
   // Full text search
   if (searchText) {
     const q = searchText.toLowerCase();
@@ -2133,6 +2586,23 @@ function getFilteredPages(view) {
         Object.values(p.props).some(v => String(v).toLowerCase().includes(q));
     });
   }
+  // UI sorts (applied before view sorts)
+  if (uiSorts.length > 0) {
+    pages.sort((a, b) => {
+      for (const s of uiSorts) {
+        const av = gv(a, s.prop), bv = gv(b, s.prop);
+        const d = s.dir === "DESC" ? -1 : 1;
+        if (av < bv) return -d; if (av > bv) return d;
+      }
+      return 0;
+    });
+  } else if (sortCol) {
+    pages.sort((a, b) => {
+      const av = gv(a, sortCol), bv = gv(b, sortCol);
+      if (av < bv) return -sortDir; if (av > bv) return sortDir; return 0;
+    });
+  }
+  if (view.limit) pages = pages.slice(0, view.limit);
   return pages;
 }
 function gv(page, prop) {
@@ -2217,31 +2687,39 @@ function renderGroupedTable(pages, cols, view) {
   return html;
 }
 
+function getVisibleCols(cols) {
+  return cols.filter(c => !hiddenCols.has(c));
+}
 function buildTable(pages, cols, view) {
+  const visCols = getVisibleCols(cols);
   let html = '<table class="base-table"><thead><tr>';
-  for (const col of cols) {
+  for (const col of visCols) {
     const arrow = sortCol === col ? (sortDir === 1 ? " \\u25b2" : " \\u25bc") : "";
-    html += '<th data-col="' + esc(col) + '">' + esc(dn(col)) + '<span class="sort-arrow">' + arrow + '</span></th>';
+    const w = colWidths[col] ? 'style="width:' + colWidths[col] + 'px;min-width:' + colWidths[col] + 'px"' : '';
+    html += '<th data-col="' + esc(col) + '" ' + w + '>' + esc(dn(col)) + '<span class="sort-arrow">' + arrow + '</span><div class="col-resizer" data-col="' + esc(col) + '"></div></th>';
   }
-  html += '</tr></thead><tbody>';
-  for (const p of pages) html += buildRow(p, cols);
+  html += '<th style="width:1px"></th></tr></thead><tbody>';
+  for (const p of pages) html += buildRow(p, visCols);
   html += '</tbody>';
-  html += buildSummaryFooter(pages, cols, view);
+  html += buildSummaryFooter(pages, visCols, view);
   html += '</table>';
   return html;
 }
 
 function buildRow(p, cols) {
-  let html = '<tr>';
+  let html = '<tr data-page="' + esc(p.name) + '">';
   for (const col of cols) {
     const val = gv(p, col);
     const type = detectType(val);
     if (col === "file.name") {
       html += '<td><span class="cell-name" data-page="' + esc(p.name) + '">' + esc(String(val)) + '</span></td>';
+    } else if (typeof val === "boolean") {
+      html += '<td data-type="checkbox" data-col="' + esc(col) + '"><span class="cell-checkbox" data-page="' + esc(p.name) + '" data-col="' + esc(col) + '" data-val="' + val + '">' + (val ? "\\u2705" : "\\u274c") + '</span></td>';
     } else {
-      html += '<td data-type="' + type + '">' + renderPropValue(val, type) + '</td>';
+      html += '<td class="is-editable" data-type="' + type + '" data-page="' + esc(p.name) + '" data-col="' + esc(col) + '" data-val="' + esc(String(val ?? "")) + '">' + renderPropValue(val, type) + '</td>';
     }
   }
+  html += '<td style="width:1px;padding:2px"><span class="row-actions"><button class="row-action-btn danger" data-delete="' + esc(p.name) + '" title="Delete page">\\u2716</button></span></td>';
   html += '</tr>';
   return html;
 }
@@ -2313,6 +2791,9 @@ function renderCards(view) {
 function buildCard(page, props) {
   const title = page.name.split("/").pop();
   let html = '<div class="card" data-page="' + esc(page.name) + '">';
+  // Cover image
+  const cover = page.props.cover || page.props.image || page.props.banner;
+  if (cover) html += '<div class="card-cover" style="background-image:url(' + esc(String(cover)) + ')"></div>';
   html += '<div class="card-title">' + esc(title) + '</div>';
   if (props.length > 0) {
     html += '<div class="card-props">';
@@ -2379,6 +2860,230 @@ function buildListItem(page, props) {
   return html;
 }
 
+// ===================== FORMULA PROPERTIES =====================
+function evalFormula(formula, page) {
+  try {
+    const fn = new Function(...Object.keys(page.props), "return " + formula);
+    return fn(...Object.values(page.props));
+  } catch { return ""; }
+}
+function applyFormulas(pages) {
+  if (!baseDef.formulas) return;
+  for (const p of pages) {
+    for (const [key, expr] of Object.entries(baseDef.formulas)) {
+      p.props[key] = evalFormula(String(expr), p);
+    }
+  }
+}
+
+// ===================== FILTER BUILDER =====================
+function renderFilterPanel() {
+  const panel = document.getElementById("filter-panel");
+  const allProps = getAllProps();
+  let html = '';
+  uiFilters.forEach((f, i) => {
+    if (i > 0) html += '<span class="filter-conjunction">AND</span>';
+    html += '<div class="filter-row">';
+    html += '<select class="filter-select" data-fi="' + i + '" data-field="prop"><option value="">Property...</option>';
+    for (const p of allProps) html += '<option value="' + esc(p) + '"' + (f.prop === p ? ' selected' : '') + '>' + esc(dn(p)) + '</option>';
+    html += '</select>';
+    html += '<select class="filter-select" data-fi="' + i + '" data-field="op">';
+    for (const op of ["==","!=",">","<","contains","empty","not empty"]) html += '<option value="' + op + '"' + (f.op === op ? ' selected' : '') + '>' + op + '</option>';
+    html += '</select>';
+    if (f.op !== "empty" && f.op !== "not empty") {
+      html += '<input class="filter-input" data-fi="' + i + '" data-field="value" value="' + esc(f.value || "") + '" placeholder="Value..." />';
+    }
+    html += '<button class="filter-remove" data-fi="' + i + '">\\u2716</button>';
+    html += '</div>';
+  });
+  html += '<button class="filter-add-btn" id="filter-add">+ Add filter</button>';
+  panel.innerHTML = html;
+  // Bind
+  panel.querySelectorAll(".filter-select, .filter-input").forEach(el => {
+    el.addEventListener("change", (e) => {
+      const i = parseInt(el.dataset.fi);
+      uiFilters[i][el.dataset.field] = el.value;
+      renderCurrentView();
+      renderFilterPanel();
+    });
+    if (el.tagName === "INPUT") el.addEventListener("input", (e) => {
+      const i = parseInt(el.dataset.fi);
+      uiFilters[i].value = el.value;
+      renderCurrentView();
+    });
+  });
+  panel.querySelectorAll(".filter-remove").forEach(el => {
+    el.addEventListener("click", () => {
+      uiFilters.splice(parseInt(el.dataset.fi), 1);
+      renderCurrentView();
+      renderFilterPanel();
+    });
+  });
+  document.getElementById("filter-add")?.addEventListener("click", () => {
+    uiFilters.push({ prop: "", op: "==", value: "" });
+    renderFilterPanel();
+  });
+}
+
+// ===================== SORT BUILDER =====================
+function renderSortPanel() {
+  const panel = document.getElementById("sort-panel");
+  const allProps = getAllProps();
+  let html = '';
+  uiSorts.forEach((s, i) => {
+    html += '<div class="sort-row">';
+    html += '<span class="sort-grip">\\u2630</span>';
+    html += '<select class="filter-select" data-si="' + i + '" data-field="prop"><option value="">Property...</option>';
+    for (const p of allProps) html += '<option value="' + esc(p) + '"' + (s.prop === p ? ' selected' : '') + '>' + esc(dn(p)) + '</option>';
+    html += '</select>';
+    html += '<select class="filter-select" data-si="' + i + '" data-field="dir">';
+    html += '<option value="ASC"' + (s.dir !== "DESC" ? ' selected' : '') + '>ASC</option>';
+    html += '<option value="DESC"' + (s.dir === "DESC" ? ' selected' : '') + '>DESC</option>';
+    html += '</select>';
+    html += '<button class="filter-remove" data-si="' + i + '">\\u2716</button>';
+    html += '</div>';
+  });
+  html += '<button class="filter-add-btn" id="sort-add">+ Add sort</button>';
+  panel.innerHTML = html;
+  panel.querySelectorAll(".filter-select").forEach(el => {
+    el.addEventListener("change", () => {
+      const i = parseInt(el.dataset.si);
+      uiSorts[i][el.dataset.field] = el.value;
+      renderCurrentView();
+    });
+  });
+  panel.querySelectorAll(".filter-remove").forEach(el => {
+    el.addEventListener("click", () => {
+      uiSorts.splice(parseInt(el.dataset.si), 1);
+      renderCurrentView();
+      renderSortPanel();
+    });
+  });
+  document.getElementById("sort-add")?.addEventListener("click", () => {
+    uiSorts.push({ prop: "", dir: "ASC" });
+    renderSortPanel();
+  });
+}
+
+// ===================== PROPERTIES VISIBILITY =====================
+function renderPropsPanel() {
+  const panel = document.getElementById("props-panel");
+  const allProps = getAllProps();
+  let html = '';
+  for (const p of allProps) {
+    const checked = !hiddenCols.has(p) ? "checked" : "";
+    html += '<label class="prop-toggle"><input type="checkbox" data-col="' + esc(p) + '" ' + checked + ' /> ' + esc(dn(p)) + '</label>';
+  }
+  panel.innerHTML = html;
+  panel.querySelectorAll("input[type=checkbox]").forEach(el => {
+    el.addEventListener("change", () => {
+      if (el.checked) hiddenCols.delete(el.dataset.col);
+      else hiddenCols.add(el.dataset.col);
+      renderCurrentView();
+    });
+  });
+}
+
+function getAllProps() {
+  const props = new Set();
+  if (baseDef.properties) for (const k of Object.keys(baseDef.properties)) props.add(k);
+  for (const p of allPages) for (const k of Object.keys(p.props)) if (k !== "file.ext") props.add(k);
+  if (baseDef.formulas) for (const k of Object.keys(baseDef.formulas)) props.add(k);
+  return [...props];
+}
+
+// ===================== VIEW CRUD =====================
+function showViewMenu(anchorEl) {
+  const panel = document.getElementById("view-panel");
+  const rect = anchorEl.getBoundingClientRect();
+  panel.style.left = rect.left + "px";
+  panel.style.top = (rect.bottom + 4) + "px";
+  let html = '';
+  // View types
+  for (const t of ["table", "cards", "list"]) {
+    html += '<div class="view-panel-item" data-add-view="' + t + '">+ New ' + t + ' view</div>';
+  }
+  if (baseDef.views?.length > 1) {
+    html += '<div style="height:1px;background:var(--border);margin:4px 0"></div>';
+    html += '<div class="view-panel-item" data-rename-view="1">Rename current view</div>';
+    html += '<div class="view-panel-item" style="color:#e63946" data-delete-view="1">Delete current view</div>';
+  }
+  panel.innerHTML = html;
+  panel.classList.add("is-visible");
+  panel.querySelectorAll("[data-add-view]").forEach(el => {
+    el.addEventListener("click", () => {
+      const type = el.dataset.addView;
+      const name = prompt("View name:", "New " + type + " view");
+      if (!name) { panel.classList.remove("is-visible"); return; }
+      const view = { type, name, order: getAllProps().filter(p => p !== "file.ext") };
+      if (!baseDef.views) baseDef.views = [];
+      baseDef.views.push(view);
+      currentView = baseDef.views.length - 1;
+      renderTabs();
+      renderCurrentView();
+      saveBaseDef();
+      panel.classList.remove("is-visible");
+    });
+  });
+  panel.querySelector("[data-rename-view]")?.addEventListener("click", () => {
+    const view = baseDef.views[currentView];
+    const name = prompt("View name:", view.name || "");
+    if (name) { view.name = name; renderTabs(); saveBaseDef(); }
+    panel.classList.remove("is-visible");
+  });
+  panel.querySelector("[data-delete-view]")?.addEventListener("click", () => {
+    if (!confirm("Delete this view?")) { panel.classList.remove("is-visible"); return; }
+    baseDef.views.splice(currentView, 1);
+    currentView = Math.min(currentView, baseDef.views.length - 1);
+    renderTabs();
+    renderCurrentView();
+    saveBaseDef();
+    panel.classList.remove("is-visible");
+  });
+  // Close on outside click
+  setTimeout(() => {
+    const close = (e) => {
+      if (!panel.contains(e.target)) { panel.classList.remove("is-visible"); window.removeEventListener("click", close); }
+    };
+    window.addEventListener("click", close);
+  }, 0);
+}
+
+function saveBaseDef() {
+  // Write back the .base file
+  const yaml = jsyaml.dump(baseDef, { lineWidth: -1, noRefs: true });
+  const data = new TextEncoder().encode(yaml);
+  globalThis.silverbullet.sendMessage("file-changed");
+  globalThis.silverbullet.sendMessage("file-saved", { data });
+}
+
+// ===================== COLUMN RESIZE BINDING =====================
+function bindColumnResize() {
+  document.querySelectorAll(".col-resizer").forEach(resizer => {
+    resizer.addEventListener("mousedown", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const col = resizer.dataset.col;
+      const th = resizer.closest("th");
+      const startX = e.clientX;
+      const startW = th.offsetWidth;
+      resizer.classList.add("is-dragging");
+      function onMove(ev) {
+        const newW = Math.max(60, startW + (ev.clientX - startX));
+        colWidths[col] = newW;
+        th.style.width = newW + "px";
+        th.style.minWidth = newW + "px";
+      }
+      function onUp() {
+        resizer.classList.remove("is-dragging");
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+      }
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    });
+  });
+}
+
 // ===================== RENDER =====================
 function renderCurrentView() {
   if (!baseDef?.views?.length) {
@@ -2394,21 +3099,101 @@ function renderCurrentView() {
   }
   document.getElementById("view-content").innerHTML = html;
   bindClicks();
+  bindColumnResize();
 }
 
 function bindClicks() {
-  document.querySelectorAll(".cell-name, .card, .list-item").forEach(el => {
+  // Navigate on page name click
+  document.querySelectorAll(".cell-name").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (el.dataset.page) globalThis.silverbullet.syscall("editor.navigate", { page: el.dataset.page });
+    });
+  });
+  // Navigate on card/list click
+  document.querySelectorAll(".card, .list-item").forEach(el => {
     el.addEventListener("click", () => {
-      const page = el.dataset.page || el.closest("[data-page]")?.dataset.page;
+      const page = el.dataset.page;
       if (page) globalThis.silverbullet.syscall("editor.navigate", { page });
     });
   });
+  // Sort on header click
   document.querySelectorAll(".base-table th[data-col]").forEach(th => {
     th.addEventListener("click", () => {
       const col = th.dataset.col;
       if (sortCol === col) sortDir *= -1;
       else { sortCol = col; sortDir = 1; }
       renderCurrentView();
+    });
+  });
+  // Inline edit on cell click
+  document.querySelectorAll("td.is-editable").forEach(td => {
+    td.addEventListener("click", (e) => {
+      if (td.querySelector(".cell-edit")) return; // already editing
+      const page = td.dataset.page;
+      const col = td.dataset.col;
+      const val = td.dataset.val;
+      const type = td.dataset.type;
+      const input = document.createElement("input");
+      input.className = "cell-edit";
+      // Detect date values
+      const isDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(val);
+      const isDateTime = /^\\d{4}-\\d{2}-\\d{2}T/.test(val);
+      if (isDate) input.type = "date";
+      else if (isDateTime) input.type = "datetime-local";
+      else if (type === "number") input.type = "number";
+      else input.type = "text";
+      input.value = val;
+      td.innerHTML = "";
+      td.appendChild(input);
+      input.focus();
+      input.select();
+      function finish() {
+        let newVal = input.value;
+        if (type === "number" && newVal !== "") newVal = parseFloat(newVal);
+        else if (newVal === "") newVal = null;
+        if (String(newVal) !== String(val)) {
+          updateProperty(page, col, newVal).then(() => renderCurrentView());
+        } else {
+          renderCurrentView();
+        }
+      }
+      input.addEventListener("blur", finish);
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); input.blur(); }
+        if (e.key === "Escape") { e.preventDefault(); renderCurrentView(); }
+        if (e.key === "Tab") {
+          e.preventDefault();
+          input.blur();
+          // Focus next editable cell
+          setTimeout(() => {
+            const cells = [...document.querySelectorAll("td.is-editable")];
+            const idx = cells.findIndex(c => c.dataset.page === page && c.dataset.col === col);
+            if (idx >= 0 && idx < cells.length - 1) cells[idx + 1].click();
+          }, 50);
+        }
+        e.stopPropagation();
+      });
+    });
+  });
+  // Checkbox toggle
+  document.querySelectorAll(".cell-checkbox").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const page = el.dataset.page;
+      const col = el.dataset.col;
+      const cur = el.dataset.val === "true";
+      updateProperty(page, col, !cur).then(() => renderCurrentView());
+    });
+  });
+  // Delete button
+  document.querySelectorAll("[data-delete]").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const page = el.dataset.delete;
+      if (confirm("Delete " + page + "?")) {
+        deletePage(page);
+      }
     });
   });
 }
@@ -2453,6 +3238,36 @@ function openBase(data) {
 globalThis.silverbullet.addEventListener("file-open", (event) => openBase(event.detail.data));
 globalThis.silverbullet.addEventListener("file-update", (event) => openBase(event.detail.data));
 
+// Panel toggles
+function togglePanel(id, renderFn) {
+  const panel = document.getElementById(id);
+  const isVis = panel.classList.contains("is-visible");
+  // Close all panels
+  document.querySelectorAll("#filter-panel, #sort-panel, #props-panel").forEach(p => p.classList.remove("is-visible"));
+  document.querySelectorAll("#btn-filter, #btn-sort, #btn-props").forEach(b => b.classList.remove("is-active"));
+  if (!isVis) {
+    panel.classList.add("is-visible");
+    renderFn();
+    return true;
+  }
+  return false;
+}
+document.getElementById("btn-filter").addEventListener("click", () => {
+  const active = togglePanel("filter-panel", renderFilterPanel);
+  document.getElementById("btn-filter").classList.toggle("is-active", active);
+});
+document.getElementById("btn-sort").addEventListener("click", () => {
+  const active = togglePanel("sort-panel", renderSortPanel);
+  document.getElementById("btn-sort").classList.toggle("is-active", active);
+});
+document.getElementById("btn-props").addEventListener("click", () => {
+  const active = togglePanel("props-panel", renderPropsPanel);
+  document.getElementById("btn-props").classList.toggle("is-active", active);
+});
+document.getElementById("btn-views").addEventListener("click", (e) => {
+  showViewMenu(e.target.closest(".header-btn"));
+});
+
 // Search toggle
 document.getElementById("btn-search").addEventListener("click", () => {
   searchVisible = !searchVisible;
@@ -2465,26 +3280,82 @@ document.getElementById("search-input").addEventListener("input", (e) => {
   searchText = e.target.value;
   renderCurrentView();
 });
+
+// Add row
+document.getElementById("btn-add-row").addEventListener("click", () => {
+  const input = document.getElementById("new-page-name");
+  const name = input.value.trim();
+  if (!name) return;
+  const folder = getFolder();
+  // Build default props from the current view's groupBy if any
+  const view = baseDef?.views?.[currentView];
+  const defaultProps = {};
+  if (view?.groupBy?.property && view?.filters) {
+    // Try to infer default group value from view filters
+    const findEq = (f) => {
+      if (typeof f === "string") {
+        const m = f.match(/^(\\S+)\\s*==\\s*(.+)$/);
+        if (m) return [m[1], pv(m[2].replace(/^["']|["']$/g, ""))];
+      }
+      if (typeof f === "object" && f !== null) {
+        if (f.and) for (const i of f.and) { const r = findEq(i); if (r) return r; }
+        if (f.or) for (const i of f.or) { const r = findEq(i); if (r) return r; }
+      }
+      return null;
+    };
+    const eq = findEq(view.filters);
+    if (eq) defaultProps[eq[0]] = eq[1];
+  }
+  createPage(folder, name, defaultProps);
+  input.value = "";
+});
+document.getElementById("new-page-name").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); document.getElementById("btn-add-row").click(); }
+});
 <\/script>
 </head>
 <body>
   <div id="app">
     <div id="header">
       <div id="tabs"></div>
+      <button class="header-btn" id="btn-views" title="Manage views">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
+        Views
+      </button>
+      <button class="header-btn" id="btn-filter" title="Filter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        Filter
+      </button>
+      <button class="header-btn" id="btn-sort" title="Sort">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="18" x2="12" y2="18"/></svg>
+        Sort
+      </button>
+      <button class="header-btn" id="btn-props" title="Properties">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Properties
+      </button>
       <button class="header-btn" id="btn-search" title="Search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         Search
       </button>
       <span id="result-count"></span>
     </div>
+    <div id="filter-panel"></div>
+    <div id="sort-panel"></div>
+    <div id="props-panel"></div>
     <div id="search-row">
       <input id="search-input" type="text" placeholder="Search all properties..." />
     </div>
+    <div id="view-panel"></div>
     <div id="view-content">
       <div class="msg">Loading...</div>
+    </div>
+    <div class="add-row-bar">
+      <input id="new-page-name" class="add-row-input" type="text" placeholder="New page name..." />
+      <button id="btn-add-row" class="add-row-btn">+ Add</button>
     </div>
   </div>
 </body>
 </html>
-`}}var m={CanvasViewer:h,BaseViewer:f},v={name:"canvas-viewer",functions:{CanvasViewer:{path:"./viewer.ts:viewer",editor:["canvas"]},BaseViewer:{path:"./base_viewer.ts:baseViewer",editor:["base"]}},assets:{}},M={manifest:v,functionMapping:m};u(m,v,self.postMessage);export{M as plug};
+`}}var v={CanvasViewer:f,BaseViewer:m},h={name:"canvas-viewer",functions:{CanvasViewer:{path:"./viewer.ts:viewer",editor:["canvas"]},BaseViewer:{path:"./base_viewer.ts:baseViewer",editor:["base"]}},assets:{}},P={manifest:h,functionMapping:v};u(v,h,self.postMessage);export{P as plug};
 //# sourceMappingURL=canvas-viewer.plug.js.map
