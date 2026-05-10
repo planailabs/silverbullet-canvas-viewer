@@ -18,11 +18,17 @@ export function viewer(): { html: string } {
   --edge-hover: #555;
   --text-color: #333;
   --link-color: #4a9eff;
-  --selection-color: rgba(74, 158, 255, 0.1);
+  --accent: #4a9eff;
+  --accent-bg: rgba(74, 158, 255, 0.1);
   --toolbar-bg: rgba(255,255,255,0.95);
   --toolbar-border: #ddd;
   --toolbar-text: #333;
   --zoom-text: #666;
+  --menu-bg: #fff;
+  --menu-border: #ddd;
+  --menu-hover: #f0f0f0;
+  --menu-text: #333;
+  --drag-shadow: rgba(0,0,0,0.15);
 }
 html[data-theme="dark"] {
   --canvas-bg: #1e1e1e;
@@ -38,209 +44,100 @@ html[data-theme="dark"] {
   --edge-hover: #aaa;
   --text-color: #ddd;
   --link-color: #6ab0ff;
+  --accent: #6ab0ff;
+  --accent-bg: rgba(106, 176, 255, 0.1);
   --toolbar-bg: rgba(40,40,40,0.95);
   --toolbar-border: #555;
   --toolbar-text: #ddd;
   --zoom-text: #999;
+  --menu-bg: #2d2d2d;
+  --menu-border: #444;
+  --menu-hover: #3a3a3a;
+  --menu-text: #ddd;
+  --drag-shadow: rgba(0,0,0,0.4);
 }
 html, body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
+  margin: 0; padding: 0; width: 100%; height: 100%;
   overflow: hidden;
   background: var(--canvas-bg);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
-
 #canvas-viewport {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  position: relative;
-  cursor: grab;
+  width: 100%; height: 100%; overflow: hidden; position: relative; cursor: grab;
 }
-#canvas-viewport:active {
-  cursor: grabbing;
-}
+#canvas-viewport.is-panning { cursor: grabbing; }
+#canvas-world { position: absolute; transform-origin: 0 0; }
 
-#canvas-world {
-  position: absolute;
-  transform-origin: 0 0;
-}
+/* Edges */
+#edges-layer { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
+#edges-layer path.edge-display { fill: none; stroke: var(--edge-color); stroke-width: 2; pointer-events: none; }
+#edges-layer path.edge-display.is-selected { stroke: var(--accent); stroke-width: 3; }
+#edges-layer path.edge-interaction { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+#edges-layer polygon.edge-arrow { fill: var(--edge-color); pointer-events: none; }
+#edges-layer polygon.edge-arrow.is-selected { fill: var(--accent); }
+#edges-layer .edge-label { font-size: 12px; fill: var(--text-color); text-anchor: middle; pointer-events: none; }
+/* Temp edge while connecting */
+#edges-layer path.edge-temp { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 3; pointer-events: none; }
 
-/* Edges SVG layer */
-#edges-layer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-  overflow: visible;
+/* Nodes shared */
+.canvas-node {
+  position: absolute; box-sizing: border-box; user-select: none;
 }
-#edges-layer path.edge-display {
-  fill: none;
-  stroke: var(--edge-color);
-  stroke-width: 2;
-  pointer-events: none;
-}
-#edges-layer path.edge-interaction {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 16;
-  pointer-events: stroke;
-  cursor: pointer;
-}
-#edges-layer path.edge-interaction:hover + path.edge-display,
-#edges-layer path.edge-interaction:hover ~ path.edge-display {
-  stroke: var(--edge-hover);
-  stroke-width: 3;
-}
-#edges-layer polygon.edge-arrow {
-  fill: var(--edge-color);
-  pointer-events: none;
-}
-#edges-layer .edge-label {
-  font-size: 12px;
-  fill: var(--text-color);
-  text-anchor: middle;
-  pointer-events: none;
-}
+.canvas-node.is-selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+.canvas-node.is-dragging { box-shadow: 0 4px 16px var(--drag-shadow); z-index: 50 !important; opacity: 0.9; }
 
-/* Group nodes */
+/* Groups */
 .canvas-group {
-  position: absolute;
-  border: 2px dashed var(--group-border);
-  border-radius: 8px;
-  background: var(--group-bg);
-  box-sizing: border-box;
+  border: 2px dashed var(--group-border); border-radius: 8px; background: var(--group-bg);
 }
 .canvas-group-label {
-  position: absolute;
-  top: -10px;
-  left: 12px;
-  background: var(--canvas-bg);
-  padding: 0 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--group-label-color);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  position: absolute; top: -10px; left: 12px; background: var(--canvas-bg);
+  padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--group-label-color);
+  letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap;
+}
+.canvas-group-label[contenteditable="true"] {
+  outline: 1px solid var(--accent); border-radius: 2px; min-width: 40px;
 }
 
 /* File nodes */
 .canvas-node-file {
-  position: absolute;
-  background: var(--node-bg);
-  border: 1px solid var(--node-border);
-  border-radius: 6px;
-  box-shadow: 0 1px 4px var(--node-shadow);
-  box-sizing: border-box;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  background: var(--node-bg); border: 1px solid var(--node-border); border-radius: 6px;
+  box-shadow: 0 1px 4px var(--node-shadow); overflow: hidden; display: flex; flex-direction: column;
 }
-.canvas-node-file .node-header {
-  padding: 10px 12px 6px;
-  border-bottom: 1px solid var(--node-border);
-  flex-shrink: 0;
-}
-.canvas-node-file .node-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--node-title-color);
-  margin: 0;
-  line-height: 1.3;
-  word-break: break-word;
-}
-.canvas-node-file .node-path {
-  font-size: 11px;
-  color: var(--node-meta-color);
-  margin-top: 2px;
-  font-family: monospace;
-  word-break: break-all;
-}
-.canvas-node-file .node-body {
-  padding: 8px 12px;
-  flex: 1;
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--text-color);
-  line-height: 1.5;
-}
-.canvas-node-file .node-body p {
-  margin: 0 0 4px;
-}
-.canvas-node-file .node-icon {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  margin-right: 4px;
-  vertical-align: -2px;
-  opacity: 0.5;
-}
+.canvas-node-file .node-header { padding: 10px 12px 6px; border-bottom: 1px solid var(--node-border); flex-shrink: 0; }
+.canvas-node-file .node-title { font-size: 13px; font-weight: 600; color: var(--node-title-color); margin: 0; line-height: 1.3; word-break: break-word; }
+.canvas-node-file .node-path { font-size: 11px; color: var(--node-meta-color); margin-top: 2px; font-family: monospace; word-break: break-all; }
+.canvas-node-file .node-body { padding: 8px 12px; flex: 1; overflow: hidden; font-size: 12px; color: var(--text-color); line-height: 1.5; }
+.canvas-node-file .node-body p { margin: 0 0 4px; }
+.canvas-node-file .node-icon { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; opacity: 0.5; }
 
 /* Text nodes */
 .canvas-node-text {
-  position: absolute;
-  background: var(--node-bg);
-  border: 1px solid var(--node-border);
-  border-radius: 6px;
-  box-shadow: 0 1px 4px var(--node-shadow);
-  box-sizing: border-box;
-  padding: 12px;
-  overflow: hidden;
-  font-size: 13px;
-  color: var(--text-color);
-  line-height: 1.5;
+  background: var(--node-bg); border: 1px solid var(--node-border); border-radius: 6px;
+  box-shadow: 0 1px 4px var(--node-shadow); padding: 12px; overflow: hidden;
+  font-size: 13px; color: var(--text-color); line-height: 1.5;
 }
-.canvas-node-text h1, .canvas-node-text h2, .canvas-node-text h3 {
-  margin: 0 0 4px;
-  color: var(--node-title-color);
+.canvas-node-text.is-editing { overflow: auto; }
+.canvas-node-text .text-edit {
+  width: 100%; height: 100%; border: none; outline: none; resize: none;
+  background: transparent; color: var(--text-color); font: inherit; line-height: inherit;
 }
-.canvas-node-text h1 { font-size: 18px; }
-.canvas-node-text h2 { font-size: 15px; }
-.canvas-node-text h3 { font-size: 13px; }
+.canvas-node-text h1, .canvas-node-text h2, .canvas-node-text h3 { margin: 0 0 4px; color: var(--node-title-color); }
+.canvas-node-text h1 { font-size: 18px; } .canvas-node-text h2 { font-size: 15px; } .canvas-node-text h3 { font-size: 13px; }
 .canvas-node-text p { margin: 0 0 6px; }
 .canvas-node-text ul, .canvas-node-text ol { margin: 0 0 6px; padding-left: 20px; }
-.canvas-node-text li { margin-bottom: 2px; }
-.canvas-node-text code {
-  background: rgba(128,128,128,0.15);
-  padding: 1px 4px;
-  border-radius: 3px;
-  font-size: 12px;
-}
-.canvas-node-text a { color: var(--link-color); }
+.canvas-node-text code { background: rgba(128,128,128,0.15); padding: 1px 4px; border-radius: 3px; font-size: 12px; }
 
 /* Link nodes */
 .canvas-node-link {
-  position: absolute;
-  background: var(--node-bg);
-  border: 1px solid var(--node-border);
-  border-radius: 6px;
-  box-shadow: 0 1px 4px var(--node-shadow);
-  box-sizing: border-box;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
+  background: var(--node-bg); border: 1px solid var(--node-border); border-radius: 6px;
+  box-shadow: 0 1px 4px var(--node-shadow); overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px;
 }
-.canvas-node-link .link-icon {
-  font-size: 24px;
-  margin-bottom: 8px;
-  opacity: 0.5;
-}
-.canvas-node-link .link-url {
-  font-size: 12px;
-  color: var(--link-color);
-  text-decoration: none;
-  text-align: center;
-  word-break: break-all;
-}
+.canvas-node-link .link-icon { font-size: 24px; margin-bottom: 8px; opacity: 0.5; }
+.canvas-node-link .link-url { font-size: 12px; color: var(--link-color); text-decoration: none; text-align: center; word-break: break-all; }
 
-/* Color variants for nodes */
+/* Color variants */
 .canvas-color-1 { border-color: #e63946 !important; }
 .canvas-color-2 { border-color: #f4a261 !important; }
 .canvas-color-3 { border-color: #e9c46a !important; }
@@ -248,591 +145,1030 @@ html, body {
 .canvas-color-5 { border-color: #264653 !important; }
 .canvas-color-6 { border-color: #7b2cbf !important; }
 
+/* Resize handles */
+.resize-handle {
+  position: absolute; background: var(--accent); border: 1px solid white;
+  width: 8px; height: 8px; border-radius: 2px; z-index: 10; display: none;
+}
+.canvas-node.is-selected .resize-handle { display: block; }
+.rh-tl { top: -4px; left: -4px; cursor: nwse-resize; }
+.rh-tr { top: -4px; right: -4px; cursor: nesw-resize; }
+.rh-bl { bottom: -4px; left: -4px; cursor: nesw-resize; }
+.rh-br { bottom: -4px; right: -4px; cursor: nwse-resize; }
+.rh-t { top: -4px; left: 50%; margin-left: -4px; cursor: ns-resize; }
+.rh-b { bottom: -4px; left: 50%; margin-left: -4px; cursor: ns-resize; }
+.rh-l { top: 50%; margin-top: -4px; left: -4px; cursor: ew-resize; }
+.rh-r { top: 50%; margin-top: -4px; right: -4px; cursor: ew-resize; }
+
+/* Connection points */
+.conn-point {
+  position: absolute; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--accent); border: 2px solid white; z-index: 11;
+  cursor: crosshair; opacity: 0; transition: opacity 0.15s;
+}
+.canvas-node:hover .conn-point, .canvas-node.is-selected .conn-point { opacity: 0.7; }
+.conn-point:hover { opacity: 1 !important; transform: scale(1.3); }
+.cp-top { top: -6px; left: 50%; margin-left: -6px; }
+.cp-bottom { bottom: -6px; left: 50%; margin-left: -6px; }
+.cp-left { left: -6px; top: 50%; margin-top: -6px; }
+.cp-right { right: -6px; top: 50%; margin-top: -6px; }
+
+/* Rubber band selection */
+#selection-rect {
+  position: fixed; border: 1px solid var(--accent); background: var(--accent-bg);
+  pointer-events: none; z-index: 200; display: none;
+}
+
+/* Context menu */
+#context-menu {
+  position: fixed; background: var(--menu-bg); border: 1px solid var(--menu-border);
+  border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 300;
+  padding: 4px 0; min-width: 160px; display: none; font-size: 13px;
+}
+.ctx-item {
+  padding: 6px 16px; cursor: pointer; color: var(--menu-text);
+  display: flex; align-items: center; gap: 8px;
+}
+.ctx-item:hover { background: var(--menu-hover); }
+.ctx-item.danger { color: #e63946; }
+.ctx-sep { height: 1px; background: var(--menu-border); margin: 4px 0; }
+
 /* Toolbar */
 #toolbar {
-  position: fixed;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  background: var(--toolbar-bg);
-  border: 1px solid var(--toolbar-border);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-  z-index: 100;
-  user-select: none;
+  position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 4px; padding: 4px; background: var(--toolbar-bg);
+  border: 1px solid var(--toolbar-border); border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12); z-index: 100; user-select: none;
 }
 .tb-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  cursor: pointer;
-  color: var(--toolbar-text);
-  font-size: 16px;
-  transition: background 0.15s;
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border: none; background: transparent;
+  border-radius: 6px; cursor: pointer; color: var(--toolbar-text);
+  font-size: 16px; transition: background 0.15s;
 }
-.tb-btn:hover {
-  background: rgba(128,128,128,0.15);
-}
-.tb-btn svg {
-  width: 18px;
-  height: 18px;
-}
+.tb-btn:hover { background: rgba(128,128,128,0.15); }
+.tb-btn.is-active { background: var(--accent-bg); color: var(--accent); }
+.tb-btn svg { width: 18px; height: 18px; }
 #zoom-level {
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  font-size: 12px;
-  color: var(--zoom-text);
-  min-width: 40px;
-  justify-content: center;
+  display: flex; align-items: center; padding: 0 8px; font-size: 12px;
+  color: var(--zoom-text); min-width: 40px; justify-content: center;
 }
-.tb-sep {
-  width: 1px;
-  background: var(--toolbar-border);
-  margin: 4px 2px;
-}
+.tb-sep { width: 1px; background: var(--toolbar-border); margin: 4px 2px; }
 
 /* Minimap */
 #minimap {
-  position: fixed;
-  bottom: 56px;
-  right: 12px;
-  width: 180px;
-  height: 120px;
-  background: var(--toolbar-bg);
-  border: 1px solid var(--toolbar-border);
-  border-radius: 6px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-  z-index: 100;
-  overflow: hidden;
+  position: fixed; bottom: 56px; right: 12px; width: 180px; height: 120px;
+  background: var(--toolbar-bg); border: 1px solid var(--toolbar-border);
+  border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  z-index: 100; overflow: hidden;
 }
-#minimap-canvas {
-  width: 100%;
-  height: 100%;
-}
-#minimap-viewport {
-  position: absolute;
-  border: 2px solid var(--link-color);
-  background: rgba(74, 158, 255, 0.08);
-  pointer-events: none;
-}
+#minimap-canvas { width: 100%; height: 100%; }
 </style>
 
 <script type="module">
-// ---- Panzoom (same lib as image-viewer) ----
-// Minimal pan/zoom implementation instead - lighter weight and tailored for canvas
-const state = {
+// ===================== STATE =====================
+const S = {
   canvas: null,
-  zoom: 1,
-  panX: 0,
-  panY: 0,
-  isPanning: false,
-  startX: 0,
-  startY: 0,
-  startPanX: 0,
-  startPanY: 0,
+  zoom: 1, panX: 0, panY: 0,
+  isPanning: false, startX: 0, startY: 0, startPanX: 0, startPanY: 0,
   bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+  // Edit state
+  selected: new Set(),       // node IDs
+  selectedEdges: new Set(),  // edge IDs
+  dragging: null,            // { nodeIds, startPositions: [{id, x, y}], mx, my }
+  resizing: null,            // { nodeId, handle, startRect, mx, my }
+  connecting: null,          // { fromNode, fromSide, mx, my }
+  rubberBand: null,          // { x, y } viewport coords of start
+  editing: null,             // { nodeId, field } - inline editing
+  dirty: false,
+  nodeEls: new Map(),        // id -> DOM element
+  edgeEls: new Map(),        // id -> { inter, disp, arrow, label }
 };
 
+let idCounter = 0;
+function genId() { return "n" + Date.now().toString(36) + (idCounter++).toString(36); }
+
+// ===================== TRANSFORM =====================
 function applyTransform() {
-  const world = document.getElementById("canvas-world");
-  world.style.transform = \`translate(\${state.panX}px, \${state.panY}px) scale(\${state.zoom})\`;
-  document.getElementById("zoom-level").textContent = Math.round(state.zoom * 100) + "%";
+  document.getElementById("canvas-world").style.transform =
+    \`translate(\${S.panX}px, \${S.panY}px) scale(\${S.zoom})\`;
+  document.getElementById("zoom-level").textContent = Math.round(S.zoom * 100) + "%";
   updateMinimap();
 }
-
-function zoomTo(newZoom, cx, cy) {
-  const oldZoom = state.zoom;
-  newZoom = Math.max(0.05, Math.min(5, newZoom));
-  // Zoom towards the point (cx, cy) in viewport coordinates
-  state.panX = cx - (cx - state.panX) * (newZoom / oldZoom);
-  state.panY = cy - (cy - state.panY) * (newZoom / oldZoom);
-  state.zoom = newZoom;
+function zoomTo(z, cx, cy) {
+  const old = S.zoom;
+  z = Math.max(0.05, Math.min(5, z));
+  S.panX = cx - (cx - S.panX) * (z / old);
+  S.panY = cy - (cy - S.panY) * (z / old);
+  S.zoom = z;
   applyTransform();
 }
-
 function fitToContent() {
   const vp = document.getElementById("canvas-viewport");
-  const b = state.bounds;
-  const pad = 60;
-  const contentW = b.maxX - b.minX + pad * 2;
-  const contentH = b.maxY - b.minY + pad * 2;
-  const scaleX = vp.clientWidth / contentW;
-  const scaleY = vp.clientHeight / contentH;
-  state.zoom = Math.min(scaleX, scaleY, 1);
-  state.panX = (vp.clientWidth - contentW * state.zoom) / 2 - (b.minX - pad) * state.zoom;
-  state.panY = (vp.clientHeight - contentH * state.zoom) / 2 - (b.minY - pad) * state.zoom;
+  const b = S.bounds; const pad = 60;
+  const cw = b.maxX - b.minX + pad * 2;
+  const ch = b.maxY - b.minY + pad * 2;
+  if (cw <= 0 || ch <= 0) return;
+  S.zoom = Math.min(vp.clientWidth / cw, vp.clientHeight / ch, 1);
+  S.panX = (vp.clientWidth - cw * S.zoom) / 2 - (b.minX - pad) * S.zoom;
+  S.panY = (vp.clientHeight - ch * S.zoom) / 2 - (b.minY - pad) * S.zoom;
   applyTransform();
 }
-
-// ---- Markdown rendering (basic) ----
-function renderBasicMarkdown(text) {
-  if (!text) return "";
-  let html = text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-  // Headers
-  html = html.replace(/^### (.+)$/gm, "<h3>$1</h3>");
-  html = html.replace(/^## (.+)$/gm, "<h2>$1</h2>");
-  html = html.replace(/^# (.+)$/gm, "<h1>$1</h1>");
-  // Bold/italic
-  html = html.replace(/\\*\\*(.+?)\\*\\*/g, "<strong>$1</strong>");
-  html = html.replace(/\\*(.+?)\\*/g, "<em>$1</em>");
-  // Code
-  html = html.replace(/\`([^\`]+)\`/g, "<code>$1</code>");
-  // Links
-  html = html.replace(/\\[([^\\]]+)\\]\\(([^)]+)\\)/g, '<a href="$2">$1</a>');
-  // Lists
-  html = html.replace(/^- (.+)$/gm, "<li>$1</li>");
-  html = html.replace(/(<li>.*<\\/li>)/s, "<ul>$1</ul>");
-  // Paragraphs
-  html = html.split(/\\n\\n+/).map(p => {
-    if (p.startsWith("<h") || p.startsWith("<ul")) return p;
-    return "<p>" + p.replace(/\\n/g, "<br>") + "</p>";
-  }).join("");
-  return html;
+function viewportToWorld(vx, vy) {
+  return { x: (vx - S.panX) / S.zoom, y: (vy - S.panY) / S.zoom };
 }
 
-// ---- Edge path calculation ----
-function getNodeSidePoint(node, side) {
-  const x = node.x, y = node.y, w = node.width, h = node.height;
-  switch (side) {
-    case "top":    return { x: x + w/2, y: y };
-    case "bottom": return { x: x + w/2, y: y + h };
-    case "left":   return { x: x, y: y + h/2 };
-    case "right":  return { x: x + w, y: y + h/2 };
-    default:       return { x: x + w/2, y: y + h/2 };
+// ===================== DIRTY / SAVE =====================
+function markDirty() {
+  if (!S.dirty) {
+    S.dirty = true;
+    globalThis.silverbullet.sendMessage("file-changed");
   }
 }
+function serializeCanvas() {
+  const c = S.canvas;
+  return new TextEncoder().encode(JSON.stringify(c, null, "\\t"));
+}
+function doSave() {
+  if (!S.canvas) return;
+  globalThis.silverbullet.sendMessage("file-saved", { data: serializeCanvas() });
+  S.dirty = false;
+}
+// SilverBullet asks us to save
+globalThis.silverbullet.addEventListener("request-save", () => doSave());
 
+// ===================== HELPERS =====================
+function escapeHtml(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+function fileTitle(p) {
+  if (!p) return "Untitled";
+  return p.split("/").pop().replace(/\\.md$/, "").replace(/[-_]/g, " ").replace(/\\b\\w/g, c => c.toUpperCase());
+}
+function renderBasicMarkdown(text) {
+  if (!text) return "";
+  let h = text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  h = h.replace(/^### (.+)$/gm,"<h3>$1</h3>");
+  h = h.replace(/^## (.+)$/gm,"<h2>$1</h2>");
+  h = h.replace(/^# (.+)$/gm,"<h1>$1</h1>");
+  h = h.replace(/\\*\\*(.+?)\\*\\*/g,"<strong>$1</strong>");
+  h = h.replace(/\\*(.+?)\\*/g,"<em>$1</em>");
+  h = h.replace(/\`([^\`]+)\`/g,"<code>$1</code>");
+  h = h.replace(/\\[([^\\]]+)\\]\\(([^)]+)\\)/g,'<a href="$2">$1</a>');
+  h = h.replace(/^- (.+)$/gm,"<li>$1</li>");
+  h = h.replace(/(<li>.*<\\/li>)/s,"<ul>$1</ul>");
+  h = h.split(/\\n\\n+/).map(p => {
+    if (p.startsWith("<h") || p.startsWith("<ul")) return p;
+    return "<p>" + p.replace(/\\n/g,"<br>") + "</p>";
+  }).join("");
+  return h;
+}
+function getCanvasColor(n) {
+  const c = {"1":"#e63946","2":"#f4a261","3":"#e9c46a","4":"#2a9d8f","5":"#264653","6":"#7b2cbf"};
+  return c[String(n)] || "#888";
+}
+function nodeById(id) { return S.canvas?.nodes.find(n => n.id === id); }
+function edgeById(id) { return S.canvas?.edges.find(e => e.id === id); }
+
+// ===================== EDGE GEOMETRY =====================
+function getNodeSidePoint(node, side) {
+  const x = node.x, y = node.y, w = node.width, h = node.height;
+  switch(side) {
+    case "top": return {x:x+w/2, y:y};
+    case "bottom": return {x:x+w/2, y:y+h};
+    case "left": return {x:x, y:y+h/2};
+    case "right": return {x:x+w, y:y+h/2};
+    default: return {x:x+w/2, y:y+h/2};
+  }
+}
 function edgePath(from, fromSide, to, toSide) {
   const p1 = getNodeSidePoint(from, fromSide);
   const p2 = getNodeSidePoint(to, toSide);
-  const dx = Math.abs(p2.x - p1.x);
-  const dy = Math.abs(p2.y - p1.y);
-  const dist = Math.max(dx, dy, 50);
-  const curvature = dist * 0.4;
-
-  // Control points extend outward from the side
-  const cp1 = { ...p1 }, cp2 = { ...p2 };
-  switch (fromSide) {
-    case "top":    cp1.y -= curvature; break;
-    case "bottom": cp1.y += curvature; break;
-    case "left":   cp1.x -= curvature; break;
-    case "right":  cp1.x += curvature; break;
-  }
-  switch (toSide) {
-    case "top":    cp2.y -= curvature; break;
-    case "bottom": cp2.y += curvature; break;
-    case "left":   cp2.x -= curvature; break;
-    case "right":  cp2.x += curvature; break;
-  }
-
+  const dist = Math.max(Math.abs(p2.x-p1.x), Math.abs(p2.y-p1.y), 50);
+  const cv = dist * 0.4;
+  const cp1 = {...p1}, cp2 = {...p2};
+  if(fromSide==="top") cp1.y-=cv; else if(fromSide==="bottom") cp1.y+=cv;
+  else if(fromSide==="left") cp1.x-=cv; else if(fromSide==="right") cp1.x+=cv;
+  if(toSide==="top") cp2.y-=cv; else if(toSide==="bottom") cp2.y+=cv;
+  else if(toSide==="left") cp2.x-=cv; else if(toSide==="right") cp2.x+=cv;
   return {
     path: \`M \${p1.x} \${p1.y} C \${cp1.x} \${cp1.y}, \${cp2.x} \${cp2.y}, \${p2.x} \${p2.y}\`,
-    start: p1,
-    end: p2,
-    mid: {
-      x: (p1.x + p2.x) / 2,
-      y: (p1.y + p2.y) / 2,
-    },
-    // Arrow direction at endpoint
-    arrowAngle: Math.atan2(p2.y - cp2.y, p2.x - cp2.x),
+    start: p1, end: p2,
+    mid: { x:(p1.x+p2.x)/2, y:(p1.y+p2.y)/2 },
+    arrowAngle: Math.atan2(p2.y-cp2.y, p2.x-cp2.x),
   };
 }
-
 function arrowPolygon(tip, angle, size) {
   size = size || 8;
-  const a1 = angle + Math.PI * 0.8;
-  const a2 = angle - Math.PI * 0.8;
-  const p1 = { x: tip.x + Math.cos(a1) * size, y: tip.y + Math.sin(a1) * size };
-  const p2 = { x: tip.x + Math.cos(a2) * size, y: tip.y + Math.sin(a2) * size };
-  return \`\${tip.x},\${tip.y} \${p1.x},\${p1.y} \${p2.x},\${p2.y}\`;
+  const a1 = angle + Math.PI*0.8, a2 = angle - Math.PI*0.8;
+  return \`\${tip.x},\${tip.y} \${tip.x+Math.cos(a1)*size},\${tip.y+Math.sin(a1)*size} \${tip.x+Math.cos(a2)*size},\${tip.y+Math.sin(a2)*size}\`;
 }
 
-// ---- Minimap ----
+// ===================== MINIMAP =====================
 function updateMinimap() {
   const canvas = document.getElementById("minimap-canvas");
   const vpRect = document.getElementById("canvas-viewport").getBoundingClientRect();
   const ctx = canvas.getContext("2d");
-  const b = state.bounds;
-  const pad = 20;
-  const cw = b.maxX - b.minX + pad * 2;
-  const ch = b.maxY - b.minY + pad * 2;
-  if (cw <= 0 || ch <= 0) return;
-
-  const scale = Math.min(canvas.width / cw, canvas.height / ch);
-  const ox = (canvas.width - cw * scale) / 2 - (b.minX - pad) * scale;
-  const oy = (canvas.height - ch * scale) / 2 - (b.minY - pad) * scale;
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  // Draw nodes
-  const data = state.canvas;
-  if (!data) return;
-
-  for (const node of data.nodes) {
-    ctx.fillStyle = node.type === "group" ? "rgba(128,128,128,0.2)" : "rgba(100,150,255,0.4)";
-    ctx.strokeStyle = node.type === "group" ? "rgba(128,128,128,0.4)" : "rgba(100,150,255,0.6)";
+  const b = S.bounds; const pad = 20;
+  const cw = b.maxX-b.minX+pad*2, ch = b.maxY-b.minY+pad*2;
+  if (cw<=0||ch<=0) return;
+  const scale = Math.min(canvas.width/cw, canvas.height/ch);
+  const ox = (canvas.width-cw*scale)/2-(b.minX-pad)*scale;
+  const oy = (canvas.height-ch*scale)/2-(b.minY-pad)*scale;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if (!S.canvas) return;
+  for (const n of S.canvas.nodes) {
+    ctx.fillStyle = n.type==="group"?"rgba(128,128,128,0.2)":"rgba(100,150,255,0.4)";
+    ctx.strokeStyle = n.type==="group"?"rgba(128,128,128,0.4)":"rgba(100,150,255,0.6)";
     ctx.lineWidth = 1;
-    const nx = ox + node.x * scale;
-    const ny = oy + node.y * scale;
-    const nw = node.width * scale;
-    const nh = node.height * scale;
-    if (node.type === "group") {
-      ctx.strokeRect(nx, ny, nw, nh);
-    } else {
-      ctx.fillRect(nx, ny, nw, nh);
+    if (n.type==="group") ctx.strokeRect(ox+n.x*scale,oy+n.y*scale,n.width*scale,n.height*scale);
+    else ctx.fillRect(ox+n.x*scale,oy+n.y*scale,n.width*scale,n.height*scale);
+  }
+  ctx.strokeStyle = "rgba(74,158,255,0.8)"; ctx.lineWidth = 2;
+  ctx.strokeRect(ox+(-S.panX/S.zoom)*scale, oy+(-S.panY/S.zoom)*scale,
+    (vpRect.width/S.zoom)*scale, (vpRect.height/S.zoom)*scale);
+}
+
+// ===================== SELECTION =====================
+function clearSelection() {
+  for (const id of S.selected) {
+    S.nodeEls.get(id)?.classList.remove("is-selected");
+  }
+  S.selected.clear();
+  for (const id of S.selectedEdges) {
+    const els = S.edgeEls.get(id);
+    if (els) { els.disp.classList.remove("is-selected"); els.arrow.classList.remove("is-selected"); }
+  }
+  S.selectedEdges.clear();
+}
+function selectNode(id, add) {
+  if (!add) clearSelection();
+  S.selected.add(id);
+  S.nodeEls.get(id)?.classList.add("is-selected");
+}
+function selectEdge(id, add) {
+  if (!add) clearSelection();
+  S.selectedEdges.add(id);
+  const els = S.edgeEls.get(id);
+  if (els) { els.disp.classList.add("is-selected"); els.arrow.classList.add("is-selected"); }
+}
+function isSelected(id) { return S.selected.has(id); }
+
+// ===================== NODE DOM CREATION =====================
+function addResizeHandles(el) {
+  for (const cls of ["rh-tl","rh-tr","rh-bl","rh-br","rh-t","rh-b","rh-l","rh-r"]) {
+    const h = document.createElement("div");
+    h.className = "resize-handle " + cls;
+    h.dataset.handle = cls.replace("rh-","");
+    el.appendChild(h);
+  }
+}
+function addConnPoints(el) {
+  for (const side of ["top","bottom","left","right"]) {
+    const cp = document.createElement("div");
+    cp.className = "conn-point cp-" + side;
+    cp.dataset.side = side;
+    el.appendChild(cp);
+  }
+}
+
+function createNodeEl(node) {
+  const el = document.createElement("div");
+  el.className = "canvas-node";
+  el.dataset.nodeId = node.id;
+  el.style.left = node.x + "px";
+  el.style.top = node.y + "px";
+  el.style.width = node.width + "px";
+  el.style.height = node.height + "px";
+  if (node.color) el.classList.add("canvas-color-" + node.color);
+
+  switch (node.type) {
+    case "group": {
+      el.classList.add("canvas-group");
+      if (node.label) {
+        const label = document.createElement("div");
+        label.className = "canvas-group-label";
+        label.textContent = node.label;
+        el.appendChild(label);
+      }
+      break;
+    }
+    case "file": {
+      el.classList.add("canvas-node-file");
+      const header = document.createElement("div");
+      header.className = "node-header";
+      const title = document.createElement("div");
+      title.className = "node-title";
+      title.innerHTML = '<svg class="node-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>' + escapeHtml(fileTitle(node.file));
+      header.appendChild(title);
+      const path = document.createElement("div");
+      path.className = "node-path";
+      path.textContent = node.file || "";
+      header.appendChild(path);
+      el.appendChild(header);
+      const body = document.createElement("div");
+      body.className = "node-body";
+      el.appendChild(body);
+      if (node.file) loadFileContent(node.file, body);
+      break;
+    }
+    case "text": {
+      el.classList.add("canvas-node-text");
+      el.innerHTML = renderBasicMarkdown(node.text || "");
+      break;
+    }
+    case "link": {
+      el.classList.add("canvas-node-link");
+      const icon = document.createElement("div");
+      icon.className = "link-icon";
+      icon.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+      el.appendChild(icon);
+      const url = document.createElement("a");
+      url.className = "link-url";
+      url.textContent = node.url || "";
+      url.href = node.url || "#";
+      url.target = "_blank";
+      el.appendChild(url);
+      break;
     }
   }
 
-  // Draw viewport rectangle
-  const vx = ox + (-state.panX / state.zoom) * scale;
-  const vy = oy + (-state.panY / state.zoom) * scale;
-  const vw = (vpRect.width / state.zoom) * scale;
-  const vh = (vpRect.height / state.zoom) * scale;
-  ctx.strokeStyle = "rgba(74, 158, 255, 0.8)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(vx, vy, vw, vh);
+  addResizeHandles(el);
+  addConnPoints(el);
+  return el;
 }
 
-// ---- File title extraction ----
-function fileTitle(filePath) {
-  if (!filePath) return "Untitled";
-  const name = filePath.split("/").pop().replace(/\\.md$/, "");
-  return name
-    .replace(/[-_]/g, " ")
-    .replace(/\\b\\w/g, c => c.toUpperCase());
+function updateNodePosition(node) {
+  const el = S.nodeEls.get(node.id);
+  if (!el) return;
+  el.style.left = node.x + "px";
+  el.style.top = node.y + "px";
+  el.style.width = node.width + "px";
+  el.style.height = node.height + "px";
 }
 
-// ---- Render canvas ----
+// ===================== EDGE DOM CREATION =====================
+function renderEdge(edge) {
+  const ns = "http://www.w3.org/2000/svg";
+  const from = nodeById(edge.fromNode), to = nodeById(edge.toNode);
+  if (!from || !to) return;
+  const svg = document.getElementById("edges-layer");
+  const ep = edgePath(from, edge.fromSide||"right", to, edge.toSide||"left");
+
+  const inter = document.createElementNS(ns, "path");
+  inter.setAttribute("class","edge-interaction");
+  inter.setAttribute("d", ep.path);
+  inter.dataset.edgeId = edge.id;
+
+  const disp = document.createElementNS(ns, "path");
+  disp.setAttribute("class","edge-display");
+  disp.setAttribute("d", ep.path);
+  if (edge.color) disp.style.stroke = getCanvasColor(edge.color);
+
+  const arrow = document.createElementNS(ns, "polygon");
+  arrow.setAttribute("class","edge-arrow");
+  arrow.setAttribute("points", arrowPolygon(ep.end, ep.arrowAngle));
+
+  svg.appendChild(inter);
+  svg.appendChild(disp);
+  svg.appendChild(arrow);
+
+  let label = null;
+  if (edge.label) {
+    label = document.createElementNS(ns, "text");
+    label.setAttribute("class","edge-label");
+    label.setAttribute("x", ep.mid.x);
+    label.setAttribute("y", ep.mid.y - 6);
+    label.textContent = edge.label;
+    svg.appendChild(label);
+  }
+
+  S.edgeEls.set(edge.id, { inter, disp, arrow, label });
+}
+
+function updateEdge(edge) {
+  const els = S.edgeEls.get(edge.id);
+  if (!els) return;
+  const from = nodeById(edge.fromNode), to = nodeById(edge.toNode);
+  if (!from || !to) return;
+  const ep = edgePath(from, edge.fromSide||"right", to, edge.toSide||"left");
+  els.inter.setAttribute("d", ep.path);
+  els.disp.setAttribute("d", ep.path);
+  els.arrow.setAttribute("points", arrowPolygon(ep.end, ep.arrowAngle));
+  if (els.label) {
+    els.label.setAttribute("x", ep.mid.x);
+    els.label.setAttribute("y", ep.mid.y - 6);
+  }
+}
+
+function updateEdgesForNode(nodeId) {
+  if (!S.canvas) return;
+  for (const edge of S.canvas.edges) {
+    if (edge.fromNode === nodeId || edge.toNode === nodeId) updateEdge(edge);
+  }
+}
+
+function removeEdgeEls(edgeId) {
+  const els = S.edgeEls.get(edgeId);
+  if (els) {
+    els.inter.remove(); els.disp.remove(); els.arrow.remove();
+    if (els.label) els.label.remove();
+    S.edgeEls.delete(edgeId);
+  }
+}
+
+// ===================== RENDER =====================
 function renderCanvas(data) {
-  state.canvas = data;
+  S.canvas = data;
+  if (!data.edges) data.edges = [];
   const world = document.getElementById("canvas-world");
-  const edgesLayer = document.getElementById("edges-layer");
-
+  const svg = document.getElementById("edges-layer");
   world.innerHTML = "";
-  edgesLayer.innerHTML = "";
-  world.appendChild(edgesLayer);
+  svg.innerHTML = "";
+  world.appendChild(svg);
+  S.nodeEls.clear();
+  S.edgeEls.clear();
+  S.selected.clear();
+  S.selectedEdges.clear();
 
-  const nodesById = {};
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-
-  // Compute bounds
-  for (const node of data.nodes) {
-    nodesById[node.id] = node;
-    minX = Math.min(minX, node.x);
-    minY = Math.min(minY, node.y);
-    maxX = Math.max(maxX, node.x + node.width);
-    maxY = Math.max(maxY, node.y + node.height);
+  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+  for (const n of data.nodes) {
+    minX=Math.min(minX,n.x); minY=Math.min(minY,n.y);
+    maxX=Math.max(maxX,n.x+n.width); maxY=Math.max(maxY,n.y+n.height);
   }
-  state.bounds = { minX, minY, maxX, maxY };
+  if (!isFinite(minX)) { minX=0; minY=0; maxX=800; maxY=600; }
+  S.bounds = { minX, minY, maxX, maxY };
 
-  // Set SVG size to cover all content
-  const svgPad = 200;
-  edgesLayer.setAttribute("width", maxX - minX + svgPad * 2);
-  edgesLayer.setAttribute("height", maxY - minY + svgPad * 2);
-  edgesLayer.style.left = (minX - svgPad) + "px";
-  edgesLayer.style.top = (minY - svgPad) + "px";
-
-  // Render groups first (behind other nodes)
-  for (const node of data.nodes) {
-    if (node.type !== "group") continue;
-    const el = document.createElement("div");
-    el.className = "canvas-group";
-    if (node.color) el.classList.add("canvas-color-" + node.color);
-    el.style.left = node.x + "px";
-    el.style.top = node.y + "px";
-    el.style.width = node.width + "px";
-    el.style.height = node.height + "px";
-    if (node.label) {
-      const label = document.createElement("div");
-      label.className = "canvas-group-label";
-      label.textContent = node.label;
-      el.appendChild(label);
-    }
+  // Render groups first (behind)
+  const groups = data.nodes.filter(n => n.type === "group");
+  const others = data.nodes.filter(n => n.type !== "group");
+  for (const node of [...groups, ...others]) {
+    const el = createNodeEl(node);
     world.appendChild(el);
+    S.nodeEls.set(node.id, el);
   }
 
-  // Render file nodes
-  for (const node of data.nodes) {
-    if (node.type !== "file") continue;
-    const el = document.createElement("div");
-    el.className = "canvas-node-file";
-    if (node.color) el.classList.add("canvas-color-" + node.color);
-    el.style.left = node.x + "px";
-    el.style.top = node.y + "px";
-    el.style.width = node.width + "px";
-    el.style.height = node.height + "px";
+  // Edges
+  for (const edge of data.edges) renderEdge(edge);
 
-    const header = document.createElement("div");
-    header.className = "node-header";
-    const title = document.createElement("div");
-    title.className = "node-title";
-    title.innerHTML = '<svg class="node-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>' + escapeHtml(fileTitle(node.file));
-    header.appendChild(title);
-
-    const path = document.createElement("div");
-    path.className = "node-path";
-    path.textContent = node.file || "";
-    header.appendChild(path);
-    el.appendChild(header);
-
-    const body = document.createElement("div");
-    body.className = "node-body";
-    el.appendChild(body);
-
-    // Try to load file content via syscall
-    if (node.file) {
-      loadFileContent(node.file, body);
-    }
-
-    el.addEventListener("dblclick", (e) => {
-      e.stopPropagation();
-      if (node.file) {
-        const pageName = node.file.replace(/\\.md$/, "");
-        globalThis.silverbullet.syscall("editor.navigate", { page: pageName });
-      }
-    });
-
-    world.appendChild(el);
-  }
-
-  // Render text nodes
-  for (const node of data.nodes) {
-    if (node.type !== "text") continue;
-    const el = document.createElement("div");
-    el.className = "canvas-node-text";
-    if (node.color) el.classList.add("canvas-color-" + node.color);
-    el.style.left = node.x + "px";
-    el.style.top = node.y + "px";
-    el.style.width = node.width + "px";
-    el.style.height = node.height + "px";
-    el.innerHTML = renderBasicMarkdown(node.text || "");
-    world.appendChild(el);
-  }
-
-  // Render link nodes
-  for (const node of data.nodes) {
-    if (node.type !== "link") continue;
-    const el = document.createElement("div");
-    el.className = "canvas-node-link";
-    if (node.color) el.classList.add("canvas-color-" + node.color);
-    el.style.left = node.x + "px";
-    el.style.top = node.y + "px";
-    el.style.width = node.width + "px";
-    el.style.height = node.height + "px";
-
-    const icon = document.createElement("div");
-    icon.className = "link-icon";
-    icon.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
-    el.appendChild(icon);
-
-    const url = document.createElement("a");
-    url.className = "link-url";
-    url.textContent = node.url || "";
-    url.href = node.url || "#";
-    url.target = "_blank";
-    el.appendChild(url);
-
-    world.appendChild(el);
-  }
-
-  // Render edges
-  if (data.edges && data.edges.length > 0) {
-    const ns = "http://www.w3.org/2000/svg";
-    for (const edge of data.edges) {
-      const fromNode = nodesById[edge.fromNode];
-      const toNode = nodesById[edge.toNode];
-      if (!fromNode || !toNode) continue;
-
-      const fromSide = edge.fromSide || "right";
-      const toSide = edge.toSide || "left";
-      const ep = edgePath(fromNode, fromSide, toNode, toSide);
-
-      // Offset path coordinates relative to SVG origin
-      const ofsX = -(minX - svgPad);
-      const ofsY = -(minY - svgPad);
-
-      // Interaction path (wide invisible hit area)
-      const interPath = document.createElementNS(ns, "path");
-      interPath.setAttribute("class", "edge-interaction");
-      interPath.setAttribute("d", ep.path);
-      interPath.setAttribute("transform", \`translate(\${ofsX}, \${ofsY})\`);
-      edgesLayer.appendChild(interPath);
-
-      // Display path
-      const dispPath = document.createElementNS(ns, "path");
-      dispPath.setAttribute("class", "edge-display");
-      dispPath.setAttribute("d", ep.path);
-      dispPath.setAttribute("transform", \`translate(\${ofsX}, \${ofsY})\`);
-      if (edge.color) {
-        dispPath.style.stroke = getCanvasColor(edge.color);
-      }
-      edgesLayer.appendChild(dispPath);
-
-      // Arrow at endpoint
-      const arrow = document.createElementNS(ns, "polygon");
-      arrow.setAttribute("class", "edge-arrow");
-      arrow.setAttribute("points", arrowPolygon(ep.end, ep.arrowAngle));
-      arrow.setAttribute("transform", \`translate(\${ofsX}, \${ofsY})\`);
-      edgesLayer.appendChild(arrow);
-
-      // Edge label
-      if (edge.label) {
-        const label = document.createElementNS(ns, "text");
-        label.setAttribute("class", "edge-label");
-        label.setAttribute("x", ep.mid.x + ofsX);
-        label.setAttribute("y", ep.mid.y + ofsY - 6);
-        label.textContent = edge.label;
-        edgesLayer.appendChild(label);
-      }
-    }
-  }
-
-  // Fit to content
   fitToContent();
 }
 
-function getCanvasColor(colorNum) {
-  const colors = {
-    "1": "#e63946", "2": "#f4a261", "3": "#e9c46a",
-    "4": "#2a9d8f", "5": "#264653", "6": "#7b2cbf"
-  };
-  return colors[String(colorNum)] || "#888";
+function recomputeBounds() {
+  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+  for (const n of S.canvas.nodes) {
+    minX=Math.min(minX,n.x); minY=Math.min(minY,n.y);
+    maxX=Math.max(maxX,n.x+n.width); maxY=Math.max(maxY,n.y+n.height);
+  }
+  if (!isFinite(minX)) { minX=0; minY=0; maxX=800; maxY=600; }
+  S.bounds = { minX, minY, maxX, maxY };
 }
 
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
-}
-
+// ===================== FILE CONTENT =====================
 async function loadFileContent(filePath, bodyEl) {
   try {
     const pageName = filePath.replace(/\\.md$/, "");
     const text = await globalThis.silverbullet.syscall("space.readPage", pageName);
     if (text) {
-      // Strip frontmatter
       let content = text;
       if (content.startsWith("---")) {
-        const endIdx = content.indexOf("---", 3);
-        if (endIdx !== -1) {
-          content = content.substring(endIdx + 3).trim();
-        }
+        const end = content.indexOf("---", 3);
+        if (end !== -1) content = content.substring(end + 3).trim();
       }
-      // Truncate and render
-      const preview = content.substring(0, 300);
-      bodyEl.innerHTML = renderBasicMarkdown(preview);
+      bodyEl.innerHTML = renderBasicMarkdown(content.substring(0, 300));
     }
-  } catch (e) {
-    // File not accessible, show placeholder
-    bodyEl.innerHTML = '<span style="opacity:0.4; font-style:italic;">File preview unavailable</span>';
-  }
+  } catch { bodyEl.innerHTML = '<span style="opacity:0.4;font-style:italic">Preview unavailable</span>'; }
 }
 
-// ---- Pan & zoom event handlers ----
+// ===================== EDITING: ADD / DELETE =====================
+function addNode(type, x, y, extra) {
+  const node = {
+    id: genId(), type, x: Math.round(x), y: Math.round(y),
+    width: type==="group"?400:250, height: type==="group"?300:150,
+    ...extra,
+  };
+  S.canvas.nodes.push(node);
+  const el = createNodeEl(node);
+  document.getElementById("canvas-world").appendChild(el);
+  S.nodeEls.set(node.id, el);
+  clearSelection();
+  selectNode(node.id);
+  recomputeBounds();
+  markDirty();
+  return node;
+}
+function deleteSelected() {
+  if (!S.canvas) return;
+  // Delete selected edges
+  for (const eid of S.selectedEdges) {
+    removeEdgeEls(eid);
+    S.canvas.edges = S.canvas.edges.filter(e => e.id !== eid);
+  }
+  S.selectedEdges.clear();
+  // Delete selected nodes and their edges
+  for (const nid of S.selected) {
+    S.nodeEls.get(nid)?.remove();
+    S.nodeEls.delete(nid);
+    S.canvas.nodes = S.canvas.nodes.filter(n => n.id !== nid);
+    // Remove connected edges
+    const connected = S.canvas.edges.filter(e => e.fromNode === nid || e.toNode === nid);
+    for (const e of connected) removeEdgeEls(e.id);
+    S.canvas.edges = S.canvas.edges.filter(e => e.fromNode !== nid && e.toNode !== nid);
+  }
+  S.selected.clear();
+  recomputeBounds();
+  markDirty();
+}
+function addEdge(fromNode, fromSide, toNode, toSide) {
+  const edge = { id: genId(), fromNode, fromSide, toNode, toSide };
+  S.canvas.edges.push(edge);
+  renderEdge(edge);
+  markDirty();
+  return edge;
+}
+
+// ===================== CONTEXT MENU =====================
+function showContextMenu(x, y, items) {
+  const menu = document.getElementById("context-menu");
+  menu.innerHTML = "";
+  for (const item of items) {
+    if (item === "---") {
+      const sep = document.createElement("div");
+      sep.className = "ctx-sep";
+      menu.appendChild(sep);
+    } else {
+      const el = document.createElement("div");
+      el.className = "ctx-item" + (item.danger ? " danger" : "");
+      el.textContent = item.label;
+      el.addEventListener("click", () => { hideContextMenu(); item.action(); });
+      menu.appendChild(el);
+    }
+  }
+  menu.style.left = x + "px";
+  menu.style.top = y + "px";
+  menu.style.display = "block";
+  // Clamp to viewport
+  requestAnimationFrame(() => {
+    const r = menu.getBoundingClientRect();
+    if (r.right > window.innerWidth) menu.style.left = (window.innerWidth - r.width - 4) + "px";
+    if (r.bottom > window.innerHeight) menu.style.top = (window.innerHeight - r.height - 4) + "px";
+  });
+}
+function hideContextMenu() { document.getElementById("context-menu").style.display = "none"; }
+
+// ===================== INLINE EDITING =====================
+function startEditText(nodeId) {
+  const node = nodeById(nodeId);
+  if (!node || node.type !== "text") return;
+  const el = S.nodeEls.get(nodeId);
+  if (!el) return;
+  S.editing = { nodeId, field: "text" };
+  el.classList.add("is-editing");
+  el.innerHTML = "";
+  const ta = document.createElement("textarea");
+  ta.className = "text-edit";
+  ta.value = node.text || "";
+  el.appendChild(ta);
+  ta.focus();
+  ta.addEventListener("blur", () => finishEditText(nodeId));
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { ta.blur(); }
+    e.stopPropagation();
+  });
+  ta.addEventListener("mousedown", (e) => e.stopPropagation());
+}
+function finishEditText(nodeId) {
+  const node = nodeById(nodeId);
+  const el = S.nodeEls.get(nodeId);
+  if (!node || !el) return;
+  const ta = el.querySelector(".text-edit");
+  if (ta) {
+    const newText = ta.value;
+    if (newText !== node.text) { node.text = newText; markDirty(); }
+  }
+  el.classList.remove("is-editing");
+  el.innerHTML = renderBasicMarkdown(node.text || "");
+  // Re-add handles
+  addResizeHandles(el);
+  addConnPoints(el);
+  S.editing = null;
+}
+function startEditLabel(nodeId) {
+  const node = nodeById(nodeId);
+  if (!node || node.type !== "group") return;
+  const el = S.nodeEls.get(nodeId);
+  const label = el?.querySelector(".canvas-group-label");
+  if (!label) return;
+  S.editing = { nodeId, field: "label" };
+  label.contentEditable = "true";
+  label.focus();
+  // Select all text
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  label.addEventListener("blur", () => finishEditLabel(nodeId), { once: true });
+  label.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); label.blur(); }
+    e.stopPropagation();
+  });
+  label.addEventListener("mousedown", (e) => e.stopPropagation());
+}
+function finishEditLabel(nodeId) {
+  const node = nodeById(nodeId);
+  const el = S.nodeEls.get(nodeId);
+  const label = el?.querySelector(".canvas-group-label");
+  if (!node || !label) return;
+  label.contentEditable = "false";
+  const newLabel = label.textContent.trim();
+  if (newLabel !== node.label) { node.label = newLabel; markDirty(); }
+  S.editing = null;
+}
+
+// ===================== INTERACTION HANDLERS =====================
 function initInteraction() {
   const vp = document.getElementById("canvas-viewport");
 
-  // Mouse wheel zoom
+  // --- Wheel zoom ---
   vp.addEventListener("wheel", (e) => {
     e.preventDefault();
-    const rect = vp.getBoundingClientRect();
-    const cx = e.clientX - rect.left;
-    const cy = e.clientY - rect.top;
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    zoomTo(state.zoom * delta, cx, cy);
+    const r = vp.getBoundingClientRect();
+    zoomTo(S.zoom * (e.deltaY > 0 ? 0.9 : 1.1), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
 
-  // Pan with mouse drag
+  // --- Mouse down ---
   vp.addEventListener("mousedown", (e) => {
+    hideContextMenu();
+    if (e.button === 2) return; // right click handled by contextmenu
     if (e.button !== 0) return;
-    state.isPanning = true;
-    state.startX = e.clientX;
-    state.startY = e.clientY;
-    state.startPanX = state.panX;
-    state.startPanY = state.panY;
-  });
-  window.addEventListener("mousemove", (e) => {
-    if (!state.isPanning) return;
-    state.panX = state.startPanX + (e.clientX - state.startX);
-    state.panY = state.startPanY + (e.clientY - state.startY);
-    applyTransform();
-  });
-  window.addEventListener("mouseup", () => {
-    state.isPanning = false;
+    if (S.editing) return;
+
+    const r = vp.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+
+    // Check if we hit a connection point
+    const cp = e.target.closest(".conn-point");
+    if (cp) {
+      const nodeEl = cp.closest(".canvas-node");
+      S.connecting = { fromNode: nodeEl.dataset.nodeId, fromSide: cp.dataset.side, mx, my };
+      e.stopPropagation();
+      return;
+    }
+
+    // Check if we hit a resize handle
+    const rh = e.target.closest(".resize-handle");
+    if (rh) {
+      const nodeEl = rh.closest(".canvas-node");
+      const nodeId = nodeEl.dataset.nodeId;
+      const node = nodeById(nodeId);
+      S.resizing = {
+        nodeId, handle: rh.dataset.handle,
+        startRect: { x: node.x, y: node.y, w: node.width, h: node.height },
+        mx: e.clientX, my: e.clientY,
+      };
+      e.stopPropagation();
+      return;
+    }
+
+    // Check if we hit a node
+    const nodeEl = e.target.closest(".canvas-node");
+    if (nodeEl) {
+      const nodeId = nodeEl.dataset.nodeId;
+      if (e.shiftKey) {
+        if (isSelected(nodeId)) { S.selected.delete(nodeId); nodeEl.classList.remove("is-selected"); }
+        else selectNode(nodeId, true);
+      } else {
+        if (!isSelected(nodeId)) selectNode(nodeId, false);
+      }
+      // Start drag
+      const positions = [];
+      for (const id of S.selected) {
+        const n = nodeById(id);
+        if (n) positions.push({ id, x: n.x, y: n.y });
+      }
+      S.dragging = { nodeIds: [...S.selected], startPositions: positions, mx: e.clientX, my: e.clientY };
+      e.stopPropagation();
+      return;
+    }
+
+    // Check if we hit an edge interaction path
+    const edgePath = e.target.closest(".edge-interaction");
+    if (edgePath) {
+      const edgeId = edgePath.dataset.edgeId;
+      selectEdge(edgeId, e.shiftKey);
+      e.stopPropagation();
+      return;
+    }
+
+    // Empty space click - clear selection or start rubber band
+    if (!e.shiftKey) clearSelection();
+    // Start rubber band
+    S.rubberBand = { x: e.clientX, y: e.clientY };
+    // Also start panning
+    S.isPanning = true;
+    S.startX = e.clientX; S.startY = e.clientY;
+    S.startPanX = S.panX; S.startPanY = S.panY;
+    vp.classList.add("is-panning");
   });
 
-  // Touch pan & pinch zoom
+  // --- Mouse move ---
+  window.addEventListener("mousemove", (e) => {
+    // Dragging nodes
+    if (S.dragging) {
+      const dx = (e.clientX - S.dragging.mx) / S.zoom;
+      const dy = (e.clientY - S.dragging.my) / S.zoom;
+      for (const sp of S.dragging.startPositions) {
+        const node = nodeById(sp.id);
+        if (!node) continue;
+        node.x = Math.round(sp.x + dx);
+        node.y = Math.round(sp.y + dy);
+        updateNodePosition(node);
+        updateEdgesForNode(node.id);
+        S.nodeEls.get(node.id)?.classList.add("is-dragging");
+      }
+      return;
+    }
+
+    // Resizing
+    if (S.resizing) {
+      const r = S.resizing;
+      const dx = (e.clientX - r.mx) / S.zoom;
+      const dy = (e.clientY - r.my) / S.zoom;
+      const node = nodeById(r.nodeId);
+      if (!node) return;
+      const h = r.handle;
+      let nx = r.startRect.x, ny = r.startRect.y, nw = r.startRect.w, nh = r.startRect.h;
+      if (h.includes("r")) { nw = Math.max(60, r.startRect.w + dx); }
+      if (h.includes("l")) { nw = Math.max(60, r.startRect.w - dx); nx = r.startRect.x + (r.startRect.w - nw); }
+      if (h.includes("b")) { nh = Math.max(40, r.startRect.h + dy); }
+      if (h.includes("t")) { nh = Math.max(40, r.startRect.h - dy); ny = r.startRect.y + (r.startRect.h - nh); }
+      node.x = Math.round(nx); node.y = Math.round(ny);
+      node.width = Math.round(nw); node.height = Math.round(nh);
+      updateNodePosition(node);
+      updateEdgesForNode(node.id);
+      return;
+    }
+
+    // Connecting
+    if (S.connecting) {
+      const vpr = vp.getBoundingClientRect();
+      const mx = e.clientX - vpr.left, my = e.clientY - vpr.top;
+      drawTempEdge(S.connecting.fromNode, S.connecting.fromSide, mx, my);
+      return;
+    }
+
+    // Rubber band
+    if (S.rubberBand && !S.isPanning) {
+      const sr = document.getElementById("selection-rect");
+      const x1 = Math.min(S.rubberBand.x, e.clientX);
+      const y1 = Math.min(S.rubberBand.y, e.clientY);
+      const x2 = Math.max(S.rubberBand.x, e.clientX);
+      const y2 = Math.max(S.rubberBand.y, e.clientY);
+      sr.style.left = x1+"px"; sr.style.top = y1+"px";
+      sr.style.width = (x2-x1)+"px"; sr.style.height = (y2-y1)+"px";
+      sr.style.display = "block";
+      // Select nodes within
+      const w1 = viewportToWorld(x1 - vp.getBoundingClientRect().left, y1 - vp.getBoundingClientRect().top);
+      const w2 = viewportToWorld(x2 - vp.getBoundingClientRect().left, y2 - vp.getBoundingClientRect().top);
+      clearSelection();
+      for (const n of S.canvas.nodes) {
+        if (n.x+n.width > w1.x && n.x < w2.x && n.y+n.height > w1.y && n.y < w2.y) {
+          selectNode(n.id, true);
+        }
+      }
+      return;
+    }
+
+    // Panning
+    if (S.isPanning) {
+      const dx = e.clientX - S.startX, dy = e.clientY - S.startY;
+      // If moved enough, switch from rubber band to pan
+      if (S.rubberBand && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+        // If shift is held, do rubber band selection instead
+        if (e.shiftKey) {
+          S.isPanning = false;
+          vp.classList.remove("is-panning");
+          return;
+        }
+        S.rubberBand = null;
+      }
+      S.panX = S.startPanX + dx;
+      S.panY = S.startPanY + dy;
+      applyTransform();
+    }
+  });
+
+  // --- Mouse up ---
+  window.addEventListener("mouseup", (e) => {
+    // Finish drag
+    if (S.dragging) {
+      let moved = false;
+      for (const sp of S.dragging.startPositions) {
+        const n = nodeById(sp.id);
+        if (n && (n.x !== sp.x || n.y !== sp.y)) moved = true;
+        S.nodeEls.get(sp.id)?.classList.remove("is-dragging");
+      }
+      if (moved) { recomputeBounds(); markDirty(); }
+      S.dragging = null;
+      return;
+    }
+    // Finish resize
+    if (S.resizing) {
+      const r = S.resizing;
+      const node = nodeById(r.nodeId);
+      if (node && (node.x !== r.startRect.x || node.y !== r.startRect.y ||
+          node.width !== r.startRect.w || node.height !== r.startRect.h)) {
+        recomputeBounds(); markDirty();
+      }
+      S.resizing = null;
+      return;
+    }
+    // Finish connecting
+    if (S.connecting) {
+      clearTempEdge();
+      const target = document.elementFromPoint(e.clientX, e.clientY);
+      const cp = target?.closest(".conn-point");
+      const nodeEl = cp ? cp.closest(".canvas-node") : target?.closest(".canvas-node");
+      if (nodeEl && nodeEl.dataset.nodeId !== S.connecting.fromNode) {
+        const toSide = cp ? cp.dataset.side : autoSide(S.connecting.fromNode, nodeEl.dataset.nodeId);
+        addEdge(S.connecting.fromNode, S.connecting.fromSide, nodeEl.dataset.nodeId, toSide);
+      }
+      S.connecting = null;
+      return;
+    }
+    // Finish rubber band
+    if (S.rubberBand) {
+      document.getElementById("selection-rect").style.display = "none";
+      S.rubberBand = null;
+    }
+    S.isPanning = false;
+    vp.classList.remove("is-panning");
+  });
+
+  // --- Double click ---
+  vp.addEventListener("dblclick", (e) => {
+    const nodeEl = e.target.closest(".canvas-node");
+    if (nodeEl) {
+      const node = nodeById(nodeEl.dataset.nodeId);
+      if (!node) return;
+      if (node.type === "text") { startEditText(node.id); e.stopPropagation(); return; }
+      if (node.type === "group") { startEditLabel(node.id); e.stopPropagation(); return; }
+      if (node.type === "file" && node.file) {
+        const pageName = node.file.replace(/\\.md$/, "");
+        globalThis.silverbullet.syscall("editor.navigate", { page: pageName });
+        return;
+      }
+    }
+    // Double click empty space -> add text node
+    const r = vp.getBoundingClientRect();
+    const w = viewportToWorld(e.clientX - r.left, e.clientY - r.top);
+    const node = addNode("text", w.x - 125, w.y - 75, { text: "" });
+    startEditText(node.id);
+  });
+
+  // --- Context menu ---
+  vp.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    const nodeEl = e.target.closest(".canvas-node");
+    const r = vp.getBoundingClientRect();
+    const w = viewportToWorld(e.clientX - r.left, e.clientY - r.top);
+
+    if (nodeEl) {
+      const nodeId = nodeEl.dataset.nodeId;
+      if (!isSelected(nodeId)) selectNode(nodeId, false);
+      const node = nodeById(nodeId);
+      const items = [];
+      if (node.type === "text") items.push({ label: "Edit text", action: () => startEditText(nodeId) });
+      if (node.type === "group") items.push({ label: "Edit label", action: () => startEditLabel(nodeId) });
+      items.push({ label: "Change color...", action: () => cycleColor(nodeId) });
+      items.push("---");
+      items.push({ label: "Delete", danger: true, action: deleteSelected });
+      showContextMenu(e.clientX, e.clientY, items);
+    } else {
+      // Check edge
+      const edgePath = e.target.closest(".edge-interaction");
+      if (edgePath) {
+        selectEdge(edgePath.dataset.edgeId, false);
+        showContextMenu(e.clientX, e.clientY, [
+          { label: "Delete edge", danger: true, action: deleteSelected },
+        ]);
+        return;
+      }
+      // Empty space
+      showContextMenu(e.clientX, e.clientY, [
+        { label: "Add text card", action: () => { const n = addNode("text", w.x, w.y, { text: "" }); startEditText(n.id); }},
+        { label: "Add group", action: () => addNode("group", w.x, w.y, { label: "Group" }) },
+      ]);
+    }
+  });
+
+  // --- Keyboard ---
+  window.addEventListener("keydown", (e) => {
+    if (S.editing) return;
+    if (e.key === "Delete" || e.key === "Backspace") {
+      if (S.selected.size > 0 || S.selectedEdges.size > 0) {
+        deleteSelected();
+        e.preventDefault();
+      }
+    }
+    if (e.key === "Escape") {
+      clearSelection();
+      hideContextMenu();
+    }
+    if (e.key === "a" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      for (const n of S.canvas.nodes) selectNode(n.id, true);
+    }
+  });
+
+  // --- Touch support (pan/zoom only for now) ---
   let lastTouches = null;
   vp.addEventListener("touchstart", (e) => {
     if (e.touches.length === 1) {
-      state.isPanning = true;
-      state.startX = e.touches[0].clientX;
-      state.startY = e.touches[0].clientY;
-      state.startPanX = state.panX;
-      state.startPanY = state.panY;
+      S.isPanning = true;
+      S.startX = e.touches[0].clientX; S.startY = e.touches[0].clientY;
+      S.startPanX = S.panX; S.startPanY = S.panY;
     }
     lastTouches = Array.from(e.touches);
   }, { passive: true });
-
   vp.addEventListener("touchmove", (e) => {
     e.preventDefault();
-    if (e.touches.length === 1 && state.isPanning) {
-      state.panX = state.startPanX + (e.touches[0].clientX - state.startX);
-      state.panY = state.startPanY + (e.touches[0].clientY - state.startY);
+    if (e.touches.length === 1 && S.isPanning) {
+      S.panX = S.startPanX + (e.touches[0].clientX - S.startX);
+      S.panY = S.startPanY + (e.touches[0].clientY - S.startY);
       applyTransform();
-    } else if (e.touches.length === 2 && lastTouches && lastTouches.length === 2) {
-      const prevDist = Math.hypot(
-        lastTouches[0].clientX - lastTouches[1].clientX,
-        lastTouches[0].clientY - lastTouches[1].clientY
-      );
-      const curDist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      const rect = vp.getBoundingClientRect();
-      const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
-      const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
-      zoomTo(state.zoom * (curDist / prevDist), cx, cy);
+    } else if (e.touches.length === 2 && lastTouches?.length === 2) {
+      const prev = Math.hypot(lastTouches[0].clientX-lastTouches[1].clientX, lastTouches[0].clientY-lastTouches[1].clientY);
+      const cur = Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+      const r = vp.getBoundingClientRect();
+      zoomTo(S.zoom*(cur/prev), (e.touches[0].clientX+e.touches[1].clientX)/2-r.left, (e.touches[0].clientY+e.touches[1].clientY)/2-r.top);
     }
     lastTouches = Array.from(e.touches);
   }, { passive: false });
+  vp.addEventListener("touchend", () => { S.isPanning = false; lastTouches = null; });
 
-  vp.addEventListener("touchend", () => {
-    state.isPanning = false;
-    lastTouches = null;
-  });
+  // --- Toolbar ---
+  document.getElementById("btn-zoom-in").addEventListener("click", () => zoomTo(S.zoom*1.25, vp.clientWidth/2, vp.clientHeight/2));
+  document.getElementById("btn-zoom-out").addEventListener("click", () => zoomTo(S.zoom/1.25, vp.clientWidth/2, vp.clientHeight/2));
+  document.getElementById("btn-fit").addEventListener("click", fitToContent);
+  document.getElementById("btn-100").addEventListener("click", () => zoomTo(1, vp.clientWidth/2, vp.clientHeight/2));
 
-  // Toolbar buttons
-  document.getElementById("btn-zoom-in").addEventListener("click", () => {
-    const vp = document.getElementById("canvas-viewport");
-    zoomTo(state.zoom * 1.25, vp.clientWidth / 2, vp.clientHeight / 2);
-  });
-  document.getElementById("btn-zoom-out").addEventListener("click", () => {
-    const vp = document.getElementById("canvas-viewport");
-    zoomTo(state.zoom / 1.25, vp.clientWidth / 2, vp.clientHeight / 2);
-  });
-  document.getElementById("btn-fit").addEventListener("click", () => {
-    fitToContent();
-  });
-  document.getElementById("btn-100").addEventListener("click", () => {
-    const vp = document.getElementById("canvas-viewport");
-    zoomTo(1, vp.clientWidth / 2, vp.clientHeight / 2);
+  // Close context menu on click elsewhere
+  window.addEventListener("click", (e) => {
+    if (!e.target.closest("#context-menu")) hideContextMenu();
   });
 }
 
-// ---- File open handler ----
+// ===================== TEMP EDGE (while connecting) =====================
+function drawTempEdge(fromNodeId, fromSide, viewX, viewY) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("edges-layer");
+  clearTempEdge();
+  const from = nodeById(fromNodeId);
+  if (!from) return;
+  const p1 = getNodeSidePoint(from, fromSide);
+  const w = viewportToWorld(viewX, viewY);
+  const dist = Math.max(Math.abs(w.x-p1.x), Math.abs(w.y-p1.y), 50);
+  const cv = dist * 0.4;
+  const cp1 = {...p1};
+  if(fromSide==="top") cp1.y-=cv; else if(fromSide==="bottom") cp1.y+=cv;
+  else if(fromSide==="left") cp1.x-=cv; else if(fromSide==="right") cp1.x+=cv;
+  const d = \`M \${p1.x} \${p1.y} C \${cp1.x} \${cp1.y}, \${w.x} \${w.y}, \${w.x} \${w.y}\`;
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("class", "edge-temp");
+  path.setAttribute("d", d);
+  path.id = "temp-edge";
+  svg.appendChild(path);
+}
+function clearTempEdge() {
+  document.getElementById("temp-edge")?.remove();
+}
+function autoSide(fromId, toId) {
+  const from = nodeById(fromId), to = nodeById(toId);
+  if (!from || !to) return "left";
+  const fcx = from.x + from.width/2, fcy = from.y + from.height/2;
+  const tcx = to.x + to.width/2, tcy = to.y + to.height/2;
+  const dx = tcx - fcx, dy = tcy - fcy;
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "left" : "right";
+  return dy > 0 ? "top" : "bottom";
+}
+
+// ===================== COLOR CYCLING =====================
+function cycleColor(nodeId) {
+  const node = nodeById(nodeId);
+  if (!node) return;
+  const cur = parseInt(node.color) || 0;
+  const next = cur >= 6 ? 0 : cur + 1;
+  const el = S.nodeEls.get(nodeId);
+  if (el) {
+    for (let i = 0; i <= 6; i++) el.classList.remove("canvas-color-" + i);
+    if (next > 0) el.classList.add("canvas-color-" + next);
+  }
+  if (next === 0) delete node.color;
+  else node.color = String(next);
+  markDirty();
+}
+
+// ===================== FILE OPEN =====================
 function openCanvas(data) {
   try {
     const text = new TextDecoder().decode(data);
@@ -841,17 +1177,14 @@ function openCanvas(data) {
   } catch (e) {
     console.error("Failed to parse canvas:", e);
     document.getElementById("canvas-world").innerHTML =
-      '<div style="padding: 40px; color: var(--text-color);">Failed to parse canvas file: ' + escapeHtml(e.message) + '</div>';
+      '<div style="padding:40px;color:var(--text-color)">Failed to parse canvas: ' + escapeHtml(e.message) + '</div>';
   }
 }
-
 globalThis.silverbullet.addEventListener("file-open", (event) => openCanvas(event.detail.data));
 globalThis.silverbullet.addEventListener("file-update", (event) => openCanvas(event.detail.data));
 
 // Init
 initInteraction();
-
-// Minimap canvas sizing
 const minimapCanvas = document.getElementById("minimap-canvas");
 minimapCanvas.width = 180;
 minimapCanvas.height = 120;
@@ -863,7 +1196,8 @@ minimapCanvas.height = 120;
       <svg id="edges-layer" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
   </div>
-
+  <div id="selection-rect"></div>
+  <div id="context-menu"></div>
   <div id="toolbar">
     <button class="tb-btn" id="btn-zoom-out" title="Zoom out">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
@@ -880,10 +1214,7 @@ minimapCanvas.height = 120;
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
     </button>
   </div>
-
-  <div id="minimap">
-    <canvas id="minimap-canvas"></canvas>
-  </div>
+  <div id="minimap"><canvas id="minimap-canvas"></canvas></div>
 </body>
 </html>
 `,
