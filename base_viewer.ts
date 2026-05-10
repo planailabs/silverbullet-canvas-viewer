@@ -9,12 +9,18 @@ export function baseViewer(): { html: string } {
   --text2: #888; --accent: #4a9eff; --accent-bg: rgba(74,158,255,0.08);
   --hover: #f3f3f3; --card-shadow: rgba(0,0,0,0.06);
   --tag-bg: rgba(74,158,255,0.1); --tag-text: #4a9eff;
+  --check-yes: #2a9d8f; --check-no: #ccc;
+  --group-header-bg: var(--bg2);
+  --summary-bg: var(--bg2);
 }
 html[data-theme="dark"] {
   --bg: #1e1e1e; --bg2: #252525; --border: #3a3a3a; --text: #ddd;
   --text2: #888; --accent: #6ab0ff; --accent-bg: rgba(106,176,255,0.1);
   --hover: #2a2a2a; --card-shadow: rgba(0,0,0,0.2);
   --tag-bg: rgba(106,176,255,0.12); --tag-text: #6ab0ff;
+  --check-yes: #2a9d8f; --check-no: #555;
+  --group-header-bg: #2a2a2a;
+  --summary-bg: #252525;
 }
 html, body {
   margin: 0; padding: 0; width: 100%; height: 100%;
@@ -23,356 +29,434 @@ html, body {
 }
 #app { display: flex; flex-direction: column; height: 100%; }
 
-/* Tabs */
+/* Header bar */
+#header {
+  display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+  border-bottom: 1px solid var(--border); background: var(--bg2); flex-shrink: 0;
+}
 #tabs {
-  display: flex; gap: 0; border-bottom: 1px solid var(--border);
-  background: var(--bg2); padding: 0 12px; flex-shrink: 0; overflow-x: auto;
+  display: flex; gap: 0; flex: 1; overflow-x: auto;
 }
 .tab {
-  padding: 10px 18px; cursor: pointer; font-size: 13px; font-weight: 500;
+  padding: 6px 14px; cursor: pointer; font-size: 13px; font-weight: 500;
   border-bottom: 2px solid transparent; color: var(--text2);
   white-space: nowrap; transition: color 0.15s, border-color 0.15s;
+  border-radius: 4px 4px 0 0;
 }
-.tab:hover { color: var(--text); }
+.tab:hover { color: var(--text); background: var(--hover); }
 .tab.is-active { color: var(--accent); border-bottom-color: var(--accent); }
-
-/* Content area */
-#view-content { flex: 1; overflow: auto; padding: 16px; }
-
-/* Table view */
-.base-table {
-  width: 100%; border-collapse: collapse; font-size: 13px;
+.header-btn {
+  display: flex; align-items: center; gap: 4px; padding: 4px 10px;
+  border: 1px solid var(--border); border-radius: 4px; background: transparent;
+  color: var(--text2); font-size: 12px; cursor: pointer; white-space: nowrap;
 }
+.header-btn:hover { background: var(--hover); color: var(--text); }
+.header-btn.is-active { color: var(--accent); border-color: var(--accent); }
+.header-btn svg { width: 14px; height: 14px; }
+#result-count { font-size: 12px; color: var(--text2); margin-left: auto; white-space: nowrap; }
+
+/* Search bar */
+#search-row {
+  padding: 6px 16px; border-bottom: 1px solid var(--border); display: none;
+}
+#search-row.is-visible { display: block; }
+#search-input {
+  width: 100%; border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 10px; font-size: 13px; background: var(--bg);
+  color: var(--text); outline: none; box-sizing: border-box;
+}
+#search-input:focus { border-color: var(--accent); }
+
+/* Content */
+#view-content { flex: 1; overflow: auto; }
+
+/* Table */
+.base-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .base-table th {
   text-align: left; padding: 8px 12px; border-bottom: 2px solid var(--border);
-  font-weight: 600; font-size: 12px; color: var(--text2);
-  text-transform: uppercase; letter-spacing: 0.03em;
-  position: sticky; top: 0; background: var(--bg); z-index: 1;
-  cursor: pointer; user-select: none;
+  font-weight: 600; font-size: 11px; color: var(--text2);
+  text-transform: uppercase; letter-spacing: 0.04em;
+  position: sticky; top: 0; background: var(--bg); z-index: 2;
+  cursor: pointer; user-select: none; white-space: nowrap;
 }
 .base-table th:hover { color: var(--text); }
-.base-table th .sort-arrow { font-size: 10px; margin-left: 4px; opacity: 0.5; }
+.base-table th .sort-arrow { font-size: 9px; margin-left: 3px; opacity: 0.6; }
 .base-table td {
-  padding: 8px 12px; border-bottom: 1px solid var(--border);
+  padding: 6px 12px; border-bottom: 1px solid var(--border);
   max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  vertical-align: middle;
 }
+.base-table td[data-type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
+.base-table td[data-type="checkbox"] { text-align: center; }
 .base-table tr:hover td { background: var(--hover); }
-.base-table .cell-name {
-  font-weight: 500; color: var(--accent); cursor: pointer;
+.cell-name { font-weight: 500; color: var(--accent); cursor: pointer; }
+.cell-name:hover { text-decoration: underline; }
+.cell-tag {
+  display: inline-block; padding: 1px 8px; border-radius: 10px;
+  font-size: 11px; background: var(--tag-bg); color: var(--tag-text); margin-right: 3px;
 }
-.base-table .cell-name:hover { text-decoration: underline; }
-.base-table .cell-bool { font-size: 16px; }
-.base-table .cell-tag {
-  display: inline-block; padding: 2px 8px; border-radius: 10px;
-  font-size: 11px; background: var(--tag-bg); color: var(--tag-text);
+.cell-check { font-size: 15px; }
+
+/* Table summary footer */
+.base-table tfoot td {
+  padding: 6px 12px; font-size: 11px; color: var(--text2);
+  background: var(--summary-bg); position: sticky; bottom: 0;
+  border-top: 2px solid var(--border); font-weight: 500;
 }
 
-/* Cards view */
-.cards-container { display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; }
+/* Group header in table */
+.group-header-row td {
+  background: var(--group-header-bg); font-weight: 600; font-size: 12px;
+  color: var(--text2); text-transform: uppercase; letter-spacing: 0.03em;
+  padding: 10px 12px; border-bottom: 1px solid var(--border);
+}
+.group-count { font-weight: 400; font-size: 11px; opacity: 0.6; margin-left: 6px; }
+
+/* Cards */
+.cards-container { display: flex; gap: 16px; align-items: flex-start; padding: 16px; overflow-x: auto; }
 .cards-column {
-  min-width: 250px; max-width: 320px; flex-shrink: 0;
+  min-width: 260px; max-width: 320px; flex-shrink: 0;
   background: var(--bg2); border-radius: 8px; border: 1px solid var(--border);
 }
 .cards-column-header {
-  padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--text2);
+  padding: 10px 14px; font-size: 12px; font-weight: 600; color: var(--text2);
   border-bottom: 1px solid var(--border); text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em; display: flex; align-items: center; gap: 6px;
 }
 .cards-column-count {
-  font-weight: 400; font-size: 11px; margin-left: 6px; opacity: 0.6;
+  font-weight: 400; font-size: 11px; opacity: 0.5;
+  background: var(--border); border-radius: 10px; padding: 0 6px;
 }
 .cards-column-body { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .card {
   background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
   padding: 10px 12px; cursor: pointer; box-shadow: 0 1px 3px var(--card-shadow);
-  transition: box-shadow 0.15s;
+  transition: box-shadow 0.15s, transform 0.1s;
 }
-.card:hover { box-shadow: 0 2px 8px var(--card-shadow); }
+.card:hover { box-shadow: 0 2px 8px var(--card-shadow); transform: translateY(-1px); }
 .card-title { font-weight: 600; font-size: 13px; margin-bottom: 4px; color: var(--text); }
-.card-props { font-size: 11px; color: var(--text2); line-height: 1.6; }
-.card-prop-label { font-weight: 500; }
+.card-props { font-size: 11px; color: var(--text2); line-height: 1.7; }
+.card-prop-label { font-weight: 500; color: var(--text2); }
+.card-prop-value { color: var(--text); }
 
-/* Loading / empty */
-#loading { padding: 40px; text-align: center; color: var(--text2); font-size: 14px; }
-.empty-msg { padding: 40px; text-align: center; color: var(--text2); font-size: 14px; }
+/* Cards flat (no groupBy) */
+.cards-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px; padding: 16px;
+}
+
+/* List view */
+.base-list { padding: 12px 16px; }
+.list-item {
+  display: flex; align-items: baseline; gap: 8px; padding: 6px 0;
+  border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px;
+}
+.list-item:hover { background: var(--hover); margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
+.list-bullet { color: var(--text2); flex-shrink: 0; }
+.list-name { font-weight: 500; color: var(--accent); }
+.list-name:hover { text-decoration: underline; }
+.list-props { display: flex; gap: 12px; font-size: 11px; color: var(--text2); margin-left: auto; }
+.list-group-header {
+  font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase;
+  padding: 12px 0 4px; border-bottom: 2px solid var(--border); margin-top: 8px;
+  letter-spacing: 0.03em;
+}
+
+/* Empty / loading */
+.msg { padding: 60px 40px; text-align: center; color: var(--text2); font-size: 14px; }
+.msg-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"><\/script>
 <script type="module">
 // ===================== STATE =====================
-let baseDef = null;   // parsed YAML
-let allPages = [];    // { name, props }
+let baseDef = null;
+let allPages = [];
 let currentView = 0;
 let sortCol = null;
-let sortDir = 1;      // 1 = ASC, -1 = DESC
+let sortDir = 1;
+let searchText = "";
+let searchVisible = false;
 
-// ===================== YAML PARSER (minimal) =====================
-function parseYaml(text) {
-  // Minimal YAML parser for base files - handles the subset used
-  const lines = text.split("\\n");
-  const root = {};
-  const stack = [{ obj: root, indent: -1 }];
-
-  for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i];
-    if (raw.trim() === "" || raw.trim().startsWith("#")) continue;
-    const indent = raw.search(/\\S/);
-    const content = raw.trim();
-
-    // Pop stack to find parent
-    while (stack.length > 1 && stack[stack.length - 1].indent >= indent) stack.pop();
-    const parent = stack[stack.length - 1];
-
-    if (content.startsWith("- ")) {
-      // Array item
-      const val = content.substring(2).trim();
-      const key = Object.keys(parent.obj).pop();
-      if (key && Array.isArray(parent.obj[key])) {
-        if (val.includes(": ")) {
-          // Inline object in array
-          const obj = {};
-          parseInlineProps(val, obj);
-          parent.obj[key].push(obj);
-          stack.push({ obj, indent });
-        } else {
-          parent.obj[key].push(parseValue(val));
-        }
-      }
-    } else if (content.includes(":")) {
-      const colonIdx = content.indexOf(":");
-      const key = content.substring(0, colonIdx).trim();
-      const val = content.substring(colonIdx + 1).trim();
-      if (val === "" || val === "|") {
-        // Check next line to determine if array or object
-        const nextLine = i + 1 < lines.length ? lines[i + 1] : "";
-        const nextTrimmed = nextLine.trim();
-        if (nextTrimmed.startsWith("- ")) {
-          parent.obj[key] = [];
-        } else {
-          parent.obj[key] = {};
-        }
-        stack.push({ obj: parent.obj[key], indent });
-      } else {
-        parent.obj[key] = parseValue(val);
-      }
-    }
-  }
-  return root;
-}
-function parseInlineProps(str, obj) {
-  // key: value pairs separated by newlines or within same line
-  const parts = str.split(/,\\s*/);
-  for (const p of parts) {
-    const ci = p.indexOf(":");
-    if (ci > 0) {
-      obj[p.substring(0, ci).trim()] = parseValue(p.substring(ci + 1).trim());
-    }
-  }
-}
-function parseValue(v) {
-  if (v === "true") return true;
-  if (v === "false") return false;
-  if (v === "null" || v === "~") return null;
-  if (/^-?\\d+$/.test(v)) return parseInt(v);
-  if (/^-?\\d+\\.\\d+$/.test(v)) return parseFloat(v);
-  // Strip quotes
-  if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))
-    return v.slice(1, -1);
-  return v;
-}
-
-// ===================== FRONTMATTER PARSER =====================
+// ===================== FRONTMATTER =====================
 function parseFrontmatter(text) {
   if (!text.startsWith("---")) return {};
   const end = text.indexOf("---", 3);
   if (end === -1) return {};
-  const fm = text.substring(3, end).trim();
-  const props = {};
-  for (const line of fm.split("\\n")) {
-    const ci = line.indexOf(":");
-    if (ci <= 0) continue;
-    const key = line.substring(0, ci).trim();
-    const val = line.substring(ci + 1).trim();
-    props[key] = parseValue(val);
-  }
-  return props;
+  try {
+    return jsyaml.load(text.substring(3, end)) || {};
+  } catch { return {}; }
 }
 
 // ===================== FILTER ENGINE =====================
 function matchFilter(filter, page) {
   if (!filter) return true;
+  if (Array.isArray(filter)) return filter.every(f => matchSingle(f, page));
   if (filter.and) return filter.and.every(f => matchSingle(f, page));
   if (filter.or) return filter.or.some(f => matchSingle(f, page));
   if (filter.not) return !filter.not.some(f => matchSingle(f, page));
   return matchSingle(filter, page);
 }
 function matchSingle(f, page) {
-  if (typeof f === "object") return matchFilter(f, page);
+  if (typeof f === "object" && !Array.isArray(f)) return matchFilter(f, page);
   if (typeof f !== "string") return true;
   const s = f.trim();
-  // file.inFolder
-  const folderMatch = s.match(/^file\\.inFolder\\("(.+)"\\)$/);
-  if (folderMatch) return page.name.startsWith(folderMatch[1] + "/");
-  // file.ext
-  const extMatch = s.match(/^file\\.ext\\s*==\\s*"(.+)"$/);
-  if (extMatch) return page.name.endsWith("." + extMatch[1]) || extMatch[1] === "md";
-  // property == value
-  const eqMatch = s.match(/^(\\S+)\\s*==\\s*(.+)$/);
-  if (eqMatch) {
-    const prop = eqMatch[1];
-    const val = parseValue(eqMatch[2].trim().replace(/^"|"$/g, ""));
-    return page.props[prop] === val || String(page.props[prop]) === String(val);
-  }
-  // property != value
-  const neqMatch = s.match(/^(\\S+)\\s*!=\\s*(.+)$/);
-  if (neqMatch) {
-    const prop = neqMatch[1];
-    const val = parseValue(neqMatch[2].trim().replace(/^"|"$/g, ""));
-    return page.props[prop] !== val && String(page.props[prop]) !== String(val);
-  }
+  const m1 = s.match(/^file\\.inFolder\\("(.+)"\\)$/);
+  if (m1) return page.name.startsWith(m1[1] + "/");
+  const m2 = s.match(/^file\\.ext\\s*==\\s*"(.+)"$/);
+  if (m2) return m2[1] === "md";
+  const m3 = s.match(/^file\\.hasTag\\("(.+)"\\)$/);
+  if (m3) { const tags = page.props.tags; return Array.isArray(tags) ? tags.includes(m3[1]) : tags === m3[1]; }
+  const m4 = s.match(/^(.+?)\\s*==\\s*(.+)$/);
+  if (m4) { const v = pv(m4[2]); return String(page.props[m4[1]]) === String(v) || page.props[m4[1]] === v; }
+  const m5 = s.match(/^(.+?)\\s*!=\\s*(.+)$/);
+  if (m5) { const v = pv(m5[2]); return String(page.props[m5[1]]) !== String(v) && page.props[m5[1]] !== v; }
+  const m6 = s.match(/^(.+?)\\s*>\\s*(.+)$/);
+  if (m6) return page.props[m6[1]] > pv(m6[2]);
+  const m7 = s.match(/^(.+?)\\s*<\\s*(.+)$/);
+  if (m7) return page.props[m7[1]] < pv(m7[2]);
+  const m8 = s.match(/^(.+?)\\s*>=\\s*(.+)$/);
+  if (m8) return page.props[m8[1]] >= pv(m8[2]);
+  const m9 = s.match(/^(.+?)\\s*<=\\s*(.+)$/);
+  if (m9) return page.props[m9[1]] <= pv(m9[2]);
   return true;
 }
+function pv(v) {
+  v = v.trim().replace(/^["']|["']$/g, "");
+  if (v === "true") return true;
+  if (v === "false") return false;
+  if (v === "null") return null;
+  if (/^-?\\d+$/.test(v)) return parseInt(v);
+  if (/^-?\\d+\\.\\d+$/.test(v)) return parseFloat(v);
+  return v;
+}
 
-// ===================== DATA LOADING =====================
+// ===================== DATA =====================
 async function loadData() {
-  document.getElementById("view-content").innerHTML = '<div id="loading">Loading pages...</div>';
+  document.getElementById("view-content").innerHTML = '<div class="msg">Loading pages...</div>';
   try {
     const pages = await globalThis.silverbullet.syscall("space.listPages");
     const results = [];
-    for (const p of pages) {
-      try {
-        const text = await globalThis.silverbullet.syscall("space.readPage", p.name);
-        const props = parseFrontmatter(text);
-        props["file.name"] = p.name;
+    // Read in batches to avoid overwhelming
+    for (let i = 0; i < pages.length; i += 20) {
+      const batch = pages.slice(i, i + 20);
+      const texts = await Promise.all(batch.map(p =>
+        globalThis.silverbullet.syscall("space.readPage", p.name).catch(() => null)
+      ));
+      for (let j = 0; j < batch.length; j++) {
+        if (texts[j] === null) continue;
+        const props = parseFrontmatter(texts[j]);
+        props["file.name"] = batch[j].name;
         props["file.ext"] = "md";
-        results.push({ name: p.name, props });
-      } catch { /* skip unreadable */ }
+        results.push({ name: batch[j].name, props });
+      }
     }
     allPages = results;
     renderCurrentView();
   } catch (e) {
-    document.getElementById("view-content").innerHTML =
-      '<div class="empty-msg">Failed to load pages: ' + e.message + '</div>';
+    document.getElementById("view-content").innerHTML = '<div class="msg">Error: ' + esc(e.message) + '</div>';
   }
 }
 
-// ===================== FILTERING & SORTING =====================
+// ===================== GETTERS =====================
 function getFilteredPages(view) {
-  // Apply global filters
   let pages = allPages.filter(p => matchFilter(baseDef.filters, p));
-  // Apply view-specific filters
   if (view.filters) pages = pages.filter(p => matchFilter(view.filters, p));
+  if (view.limit) pages = pages.slice(0, view.limit);
+  // Full text search
+  if (searchText) {
+    const q = searchText.toLowerCase();
+    pages = pages.filter(p => {
+      return p.name.toLowerCase().includes(q) ||
+        Object.values(p.props).some(v => String(v).toLowerCase().includes(q));
+    });
+  }
   return pages;
 }
-function getPropValue(page, prop) {
+function gv(page, prop) {
   if (prop === "file.name") return page.name.split("/").pop();
+  if (prop === "file.path") return page.name;
   return page.props[prop] ?? "";
 }
-function getPropDisplay(prop) {
-  if (baseDef.properties && baseDef.properties[prop]?.displayName)
-    return baseDef.properties[prop].displayName;
-  return prop;
+function dn(prop) {
+  return baseDef.properties?.[prop]?.displayName || prop;
+}
+function esc(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+function renderPropValue(val, type) {
+  if (val === null || val === undefined || val === "") return '<span style="opacity:0.3">—</span>';
+  if (typeof val === "boolean") return val ? '<span class="cell-check" style="color:var(--check-yes)">\\u2705</span>' : '<span class="cell-check" style="color:var(--check-no)">\\u274c</span>';
+  if (Array.isArray(val)) return val.map(v => '<span class="cell-tag">' + esc(String(v)) + '</span>').join(" ");
+  return esc(String(val));
+}
+function detectType(val) {
+  if (typeof val === "boolean") return "checkbox";
+  if (typeof val === "number") return "number";
+  return "text";
 }
 
-// ===================== TABLE RENDER =====================
+// ===================== TABLE =====================
 function renderTable(view) {
-  const pages = getFilteredPages(view);
+  let pages = getFilteredPages(view);
   const cols = view.order || Object.keys(baseDef.properties || {});
   if (cols.length === 0 && pages.length > 0) {
-    // Auto-detect columns from first page
-    for (const k of Object.keys(pages[0].props)) cols.push(k);
+    const keys = new Set();
+    for (const p of pages) for (const k of Object.keys(p.props)) if (k !== "file.ext") keys.add(k);
+    cols.push(...keys);
   }
-
   // Sort
   if (sortCol) {
     pages.sort((a, b) => {
-      const av = getPropValue(a, sortCol), bv = getPropValue(b, sortCol);
-      if (av < bv) return -1 * sortDir;
-      if (av > bv) return 1 * sortDir;
-      return 0;
+      const av = gv(a, sortCol), bv = gv(b, sortCol);
+      if (av < bv) return -sortDir; if (av > bv) return sortDir; return 0;
     });
   }
+  // GroupBy
+  if (view.groupBy) return renderGroupedTable(pages, cols, view);
 
-  if (pages.length === 0) {
-    return '<div class="empty-msg">No matching pages</div>';
-  }
+  document.getElementById("result-count").textContent = pages.length + " results";
+  if (pages.length === 0) return '<div class="msg"><div class="msg-title">No results</div>No pages match the current filters</div>';
 
-  let html = '<table class="base-table"><thead><tr>';
-  for (const col of cols) {
-    const arrow = sortCol === col ? (sortDir === 1 ? " \\u25b2" : " \\u25bc") : "";
-    html += \`<th data-col="\${col}">\${escHtml(getPropDisplay(col))}<span class="sort-arrow">\${arrow}</span></th>\`;
-  }
-  html += '</tr></thead><tbody>';
+  return buildTable(pages, cols, view);
+}
+
+function renderGroupedTable(pages, cols, view) {
+  const gp = view.groupBy.property;
+  const groups = new Map();
   for (const p of pages) {
-    html += '<tr>';
-    for (const col of cols) {
-      const val = getPropValue(p, col);
-      if (col === "file.name") {
-        html += \`<td class="cell-name" data-page="\${escHtml(p.name)}">\${escHtml(String(val))}</td>\`;
-      } else if (typeof val === "boolean") {
-        html += \`<td class="cell-bool">\${val ? "\\u2705" : "\\u274c"}</td>\`;
-      } else {
-        html += \`<td>\${escHtml(String(val ?? ""))}</td>\`;
-      }
-    }
-    html += '</tr>';
+    const k = String(gv(p, gp) || "(none)");
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(p);
   }
-  html += '</tbody></table>';
+  const keys = [...groups.keys()].sort((a, b) => {
+    const d = view.groupBy.direction === "DESC" ? -1 : 1;
+    return a < b ? -d : a > b ? d : 0;
+  });
+  document.getElementById("result-count").textContent = pages.length + " results";
+  if (keys.length === 0) return '<div class="msg">No results</div>';
+
+  const filteredCols = cols.filter(c => c !== gp);
+  let html = '';
+  for (const key of keys) {
+    const items = groups.get(key);
+    html += '<table class="base-table">';
+    html += '<thead><tr><td colspan="' + filteredCols.length + '" class="group-header-row"><td style="background:var(--group-header-bg);font-weight:600;font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:0.03em;padding:10px 12px">' + esc(dn(gp)) + ': ' + esc(key) + '<span class="group-count">' + items.length + '</span></td></tr>';
+    html += '<tr>';
+    for (const col of filteredCols) {
+      const arrow = sortCol === col ? (sortDir === 1 ? " \\u25b2" : " \\u25bc") : "";
+      html += '<th data-col="' + esc(col) + '">' + esc(dn(col)) + '<span class="sort-arrow">' + arrow + '</span></th>';
+    }
+    html += '</tr></thead><tbody>';
+    for (const p of items) html += buildRow(p, filteredCols);
+    html += '</tbody>';
+    // Summary
+    html += buildSummaryFooter(items, filteredCols, view);
+    html += '</table>';
+  }
   return html;
 }
 
-// ===================== CARDS RENDER =====================
+function buildTable(pages, cols, view) {
+  let html = '<table class="base-table"><thead><tr>';
+  for (const col of cols) {
+    const arrow = sortCol === col ? (sortDir === 1 ? " \\u25b2" : " \\u25bc") : "";
+    html += '<th data-col="' + esc(col) + '">' + esc(dn(col)) + '<span class="sort-arrow">' + arrow + '</span></th>';
+  }
+  html += '</tr></thead><tbody>';
+  for (const p of pages) html += buildRow(p, cols);
+  html += '</tbody>';
+  html += buildSummaryFooter(pages, cols, view);
+  html += '</table>';
+  return html;
+}
+
+function buildRow(p, cols) {
+  let html = '<tr>';
+  for (const col of cols) {
+    const val = gv(p, col);
+    const type = detectType(val);
+    if (col === "file.name") {
+      html += '<td><span class="cell-name" data-page="' + esc(p.name) + '">' + esc(String(val)) + '</span></td>';
+    } else {
+      html += '<td data-type="' + type + '">' + renderPropValue(val, type) + '</td>';
+    }
+  }
+  html += '</tr>';
+  return html;
+}
+
+function buildSummaryFooter(pages, cols, view) {
+  if (pages.length === 0) return '';
+  // Auto-detect numeric columns for summary
+  const numCols = cols.filter(c => {
+    return pages.some(p => typeof gv(p, c) === "number");
+  });
+  if (numCols.length === 0) return '<tfoot><tr><td colspan="' + cols.length + '" style="padding:6px 12px;font-size:11px;color:var(--text2);background:var(--summary-bg);border-top:2px solid var(--border)">' + pages.length + ' rows</td></tr></tfoot>';
+
+  let html = '<tfoot><tr>';
+  for (const col of cols) {
+    if (numCols.includes(col)) {
+      const vals = pages.map(p => gv(p, col)).filter(v => typeof v === "number");
+      const sum = vals.reduce((a, b) => a + b, 0);
+      const avg = vals.length > 0 ? (sum / vals.length).toFixed(1) : "—";
+      html += '<td style="font-size:11px;color:var(--text2);background:var(--summary-bg);border-top:2px solid var(--border);text-align:right">\\u03a3 ' + sum + ' &nbsp; \\u00d8 ' + avg + '</td>';
+    } else if (col === cols[0]) {
+      html += '<td style="font-size:11px;color:var(--text2);background:var(--summary-bg);border-top:2px solid var(--border)">' + pages.length + ' rows</td>';
+    } else {
+      html += '<td style="background:var(--summary-bg);border-top:2px solid var(--border)"></td>';
+    }
+  }
+  html += '</tr></tfoot>';
+  return html;
+}
+
+// ===================== CARDS =====================
 function renderCards(view) {
   const pages = getFilteredPages(view);
   const cols = (view.order || []).filter(c => c !== "file.name");
+  document.getElementById("result-count").textContent = pages.length + " results";
+  if (pages.length === 0) return '<div class="msg"><div class="msg-title">No results</div></div>';
 
   if (!view.groupBy) {
-    // Flat card grid
-    if (pages.length === 0) return '<div class="empty-msg">No matching pages</div>';
-    let html = '<div class="cards-container"><div class="cards-column" style="min-width:100%;max-width:100%"><div class="cards-column-body">';
-    for (const p of pages) html += renderCard(p, cols);
-    html += '</div></div></div>';
+    let html = '<div class="cards-grid">';
+    for (const p of pages) html += buildCard(p, cols);
+    html += '</div>';
     return html;
   }
 
-  // Grouped cards (kanban-style)
-  const groupProp = view.groupBy.property;
+  const gp = view.groupBy.property;
   const groups = new Map();
   for (const p of pages) {
-    const gv = String(getPropValue(p, groupProp) || "(none)");
-    if (!groups.has(gv)) groups.set(gv, []);
-    groups.get(gv).push(p);
+    const k = String(gv(p, gp) || "(none)");
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(p);
   }
-
-  // Sort group keys
   const keys = [...groups.keys()].sort((a, b) => {
-    const dir = view.groupBy.direction === "DESC" ? -1 : 1;
-    return a < b ? -1 * dir : a > b ? 1 * dir : 0;
+    const d = view.groupBy.direction === "DESC" ? -1 : 1;
+    return a < b ? -d : a > b ? d : 0;
   });
-
-  if (keys.length === 0) return '<div class="empty-msg">No matching pages</div>';
 
   let html = '<div class="cards-container">';
   for (const key of keys) {
     const items = groups.get(key);
     html += '<div class="cards-column">';
-    html += \`<div class="cards-column-header">\${escHtml(key)}<span class="cards-column-count">\${items.length}</span></div>\`;
+    html += '<div class="cards-column-header">' + esc(key) + '<span class="cards-column-count">' + items.length + '</span></div>';
     html += '<div class="cards-column-body">';
-    for (const p of items) html += renderCard(p, cols.filter(c => c !== groupProp));
+    for (const p of items) html += buildCard(p, cols.filter(c => c !== gp));
     html += '</div></div>';
   }
   html += '</div>';
   return html;
 }
-function renderCard(page, props) {
+
+function buildCard(page, props) {
   const title = page.name.split("/").pop();
-  let html = \`<div class="card" data-page="\${escHtml(page.name)}">\`;
-  html += \`<div class="card-title">\${escHtml(title)}</div>\`;
+  let html = '<div class="card" data-page="' + esc(page.name) + '">';
+  html += '<div class="card-title">' + esc(title) + '</div>';
   if (props.length > 0) {
     html += '<div class="card-props">';
     for (const col of props) {
-      const val = getPropValue(page, col);
+      const val = gv(page, col);
       if (val === "" || val === undefined || val === null) continue;
-      const display = typeof val === "boolean" ? (val ? "\\u2705" : "\\u274c") : String(val);
-      html += \`<div><span class="card-prop-label">\${escHtml(getPropDisplay(col))}:</span> \${escHtml(display)}</div>\`;
+      html += '<div><span class="card-prop-label">' + esc(dn(col)) + ':</span> <span class="card-prop-value">' + renderPropValue(val) + '</span></div>';
     }
     html += '</div>';
   }
@@ -380,29 +464,83 @@ function renderCard(page, props) {
   return html;
 }
 
-// ===================== VIEW RENDERING =====================
+// ===================== LIST =====================
+function renderList(view) {
+  const pages = getFilteredPages(view);
+  const cols = (view.order || []).filter(c => c !== "file.name");
+  document.getElementById("result-count").textContent = pages.length + " results";
+  if (pages.length === 0) return '<div class="msg"><div class="msg-title">No results</div></div>';
+
+  if (view.groupBy) {
+    const gp = view.groupBy.property;
+    const groups = new Map();
+    for (const p of pages) {
+      const k = String(gv(p, gp) || "(none)");
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(p);
+    }
+    const keys = [...groups.keys()].sort((a, b) => {
+      const d = view.groupBy.direction === "DESC" ? -1 : 1;
+      return a < b ? -d : a > b ? d : 0;
+    });
+    let html = '<div class="base-list">';
+    for (const key of keys) {
+      html += '<div class="list-group-header">' + esc(key) + ' <span class="group-count">' + groups.get(key).length + '</span></div>';
+      for (const p of groups.get(key)) html += buildListItem(p, cols.filter(c => c !== gp));
+    }
+    html += '</div>';
+    return html;
+  }
+
+  let html = '<div class="base-list">';
+  for (const p of pages) html += buildListItem(p, cols);
+  html += '</div>';
+  return html;
+}
+
+function buildListItem(page, props) {
+  const title = page.name.split("/").pop();
+  let html = '<div class="list-item" data-page="' + esc(page.name) + '">';
+  html += '<span class="list-bullet">\\u2022</span>';
+  html += '<span class="list-name">' + esc(title) + '</span>';
+  if (props.length > 0) {
+    html += '<span class="list-props">';
+    for (const col of props) {
+      const val = gv(page, col);
+      if (val === "" || val === undefined || val === null) continue;
+      html += '<span>' + esc(dn(col)) + ': ' + renderPropValue(val) + '</span>';
+    }
+    html += '</span>';
+  }
+  html += '</div>';
+  return html;
+}
+
+// ===================== RENDER =====================
 function renderCurrentView() {
-  if (!baseDef || !baseDef.views || baseDef.views.length === 0) {
-    document.getElementById("view-content").innerHTML = '<div class="empty-msg">No views defined</div>';
+  if (!baseDef?.views?.length) {
+    document.getElementById("view-content").innerHTML = '<div class="msg"><div class="msg-title">No views defined</div>This .base file has no views section.</div>';
     return;
   }
   const view = baseDef.views[currentView] || baseDef.views[0];
   let html;
   switch (view.type) {
     case "cards": html = renderCards(view); break;
+    case "list": html = renderList(view); break;
     case "table": default: html = renderTable(view); break;
   }
   document.getElementById("view-content").innerHTML = html;
+  bindClicks();
+}
 
-  // Bind click handlers
-  document.querySelectorAll(".cell-name, .card").forEach(el => {
+function bindClicks() {
+  document.querySelectorAll(".cell-name, .card, .list-item").forEach(el => {
     el.addEventListener("click", () => {
       const page = el.dataset.page || el.closest("[data-page]")?.dataset.page;
       if (page) globalThis.silverbullet.syscall("editor.navigate", { page });
     });
   });
-  // Sort headers
-  document.querySelectorAll(".base-table th").forEach(th => {
+  document.querySelectorAll(".base-table th[data-col]").forEach(th => {
     th.addEventListener("click", () => {
       const col = th.dataset.col;
       if (sortCol === col) sortDir *= -1;
@@ -419,10 +557,9 @@ function renderTabs() {
   baseDef.views.forEach((v, i) => {
     const tab = document.createElement("div");
     tab.className = "tab" + (i === currentView ? " is-active" : "");
-    tab.textContent = v.name || \`View \${i + 1}\`;
+    tab.textContent = v.name || "View " + (i + 1);
     tab.addEventListener("click", () => {
-      currentView = i;
-      sortCol = null; sortDir = 1;
+      currentView = i; sortCol = null; sortDir = 1;
       document.querySelectorAll(".tab").forEach(t => t.classList.remove("is-active"));
       tab.classList.add("is-active");
       renderCurrentView();
@@ -431,33 +568,57 @@ function renderTabs() {
   });
 }
 
-function escHtml(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
-
-// ===================== FILE OPEN =====================
+// ===================== OPEN =====================
 function openBase(data) {
   try {
     const text = new TextDecoder().decode(data);
-    baseDef = parseYaml(text);
-    currentView = 0;
-    sortCol = null; sortDir = 1;
+    baseDef = jsyaml.load(text);
+    if (!baseDef) baseDef = {};
+    if (!baseDef.views) baseDef.views = [];
+    if (!baseDef.properties) baseDef.properties = {};
+    if (!baseDef.filters) baseDef.filters = {};
+    currentView = 0; sortCol = null; sortDir = 1; searchText = "";
     renderTabs();
     loadData();
   } catch (e) {
     console.error("Failed to parse base:", e);
     document.getElementById("view-content").innerHTML =
-      '<div class="empty-msg">Failed to parse .base file: ' + escHtml(e.message) + '</div>';
+      '<div class="msg">Failed to parse .base file: ' + esc(e.message) + '</div>';
   }
 }
 
 globalThis.silverbullet.addEventListener("file-open", (event) => openBase(event.detail.data));
 globalThis.silverbullet.addEventListener("file-update", (event) => openBase(event.detail.data));
+
+// Search toggle
+document.getElementById("btn-search").addEventListener("click", () => {
+  searchVisible = !searchVisible;
+  document.getElementById("search-row").classList.toggle("is-visible", searchVisible);
+  document.getElementById("btn-search").classList.toggle("is-active", searchVisible);
+  if (searchVisible) document.getElementById("search-input").focus();
+  else { searchText = ""; document.getElementById("search-input").value = ""; renderCurrentView(); }
+});
+document.getElementById("search-input").addEventListener("input", (e) => {
+  searchText = e.target.value;
+  renderCurrentView();
+});
 </script>
 </head>
 <body>
   <div id="app">
-    <div id="tabs"></div>
+    <div id="header">
+      <div id="tabs"></div>
+      <button class="header-btn" id="btn-search" title="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Search
+      </button>
+      <span id="result-count"></span>
+    </div>
+    <div id="search-row">
+      <input id="search-input" type="text" placeholder="Search all properties..." />
+    </div>
     <div id="view-content">
-      <div id="loading">Loading...</div>
+      <div class="msg">Loading...</div>
     </div>
   </div>
 </body>
